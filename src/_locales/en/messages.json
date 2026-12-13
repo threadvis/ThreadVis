@@ -76,6 +76,15 @@
     "options.visualisation.height.description": {
         "message": "You can also drag the handle at the bottom right of the visualisation to change the height."
     },
+    "options.visualisation.arccolour.caption": {
+        "message": "Arc colour"
+    },
+    "options.visualisation.arccolour.branch": {
+        "message": "By branch (tell parallel branches apart)"
+    },
+    "options.visualisation.arccolour.author": {
+        "message": "By author of the reply"
+    },
     "options.visualisation.zoom.caption": {
         "message": "Default Size"
     },

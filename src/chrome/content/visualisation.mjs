@@ -329,6 +329,54 @@ export class Visualisation {
     }
 
     /**
+     * Colours used to tell branches of a thread apart
+     */
+    static #BRANCH_COLOURS = ["#3cb4ff", "#ffb000", "#e6194b", "#a05eff", "#00c08b", "#ff6ec7", "#9a6324", "#808000"];
+
+    /**
+     * Assign a colour to every container that is part of a branch.
+     * A branch starts at every message whose parent has more than one reply. Everything above the first split
+     * (the common trunk) gets no branch colour. Nested splits start new branches with their own colour.
+     *
+     * @param {Array<PositionedContainer>} containers - All positioned containers of the thread
+     * @return {Map<String, String>} - Container id -> colour
+     */
+    static #getBranchColours(containers) {
+        // count direct replies per container
+        const replyCount = new Map();
+        for (const container of containers) {
+            const parent = container.container.parent;
+            if (parent) {
+                replyCount.set(parent.id, (replyCount.get(parent.id) ?? 0) + 1);
+            }
+        }
+        const colours = new Map();
+        const branchColour = new Map();
+        let next = 0;
+        // containers are sorted by date, so parents are handled before their replies
+        const sorted = [...containers].sort((a, b) => a.x - b.x);
+        for (const container of sorted) {
+            const parent = container.container.parent;
+            if (!parent) {
+                continue;
+            }
+            if ((replyCount.get(parent.id) ?? 0) > 1) {
+                // start of a new branch
+                const colour = Visualisation.#BRANCH_COLOURS[next % Visualisation.#BRANCH_COLOURS.length];
+                next++;
+                branchColour.set(container.id, colour);
+            } else if (branchColour.has(parent.id)) {
+                // continuation of the parent's branch
+                branchColour.set(container.id, branchColour.get(parent.id));
+            }
+            if (branchColour.has(container.id)) {
+                colours.set(container.id, branchColour.get(container.id));
+            }
+        }
+        return colours;
+    }
+
+    /**
      * Mark messages that wait for an answer from the user:
      * the last message of a branch (no replies) that was not sent by the user and not replied to,
      * in a thread in which the user took part.
@@ -1083,6 +1131,10 @@ export class Visualisation {
             this.#resize = 1 * this.#zoom;
         }
 
+        const branchColours = Preferences.get(Preferences.VIS_ARC_COLOUR) === "branch" && prefColour !== "single"
+            ? Visualisation.#getBranchColours(positionedThread.containers)
+            : new Map();
+
         positionedThread.containers.forEach((container) => {
             let colour = this.#COLOUR_DUMMY;
             let opacity = 1;
@@ -1134,6 +1186,11 @@ export class Visualisation {
                     } else {
                         colour = this.#COLOUR_DUMMY;
                     }
+                }
+
+                // colour arcs by branch, so that parallel branches of a thread can be told apart
+                if (branchColours.has(container.id)) {
+                    colour = branchColours.get(container.id);
                 }
 
                 if (!keepExisting) {

@@ -157,6 +157,7 @@ class PreferencesClass {
         this.#load(PreferenceKeys.VIS_POSITION, PREF_STRING, "auto");
         this.#load(PreferenceKeys.VIS_AUTO_WIDTH, PREF_INT, 1200);
         this.#load(PreferenceKeys.VIS_HEIGHT, PREF_INT, 100);
+        this.#load(PreferenceKeys.VIS_ARC_COLOUR, PREF_STRING, "branch");
         this.#load(PreferenceKeys.VIS_HIGHLIGHT, PREF_BOOL, true);
         this.#load(PreferenceKeys.VIS_MINIMAL_WIDTH, PREF_INT, 0);
         this.#load(PreferenceKeys.VIS_OPACITY, PREF_INT, 30);

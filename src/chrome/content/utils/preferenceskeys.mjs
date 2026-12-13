@@ -146,6 +146,10 @@ export const PreferenceKeys = {
     VIS_HEIGHT:
         PreferenceBranch + "visualisation.height",
 
+    // colour of the arcs: "branch" (one colour per branch of the thread) or "author" (colour of the replying author)
+    VIS_ARC_COLOUR:
+        PreferenceBranch + "visualisation.arccolour",
+
     // hide if only one message shown
     VIS_HIDE_ON_SINGLE:
         PreferenceBranch + "visualisation.hideonsingle",

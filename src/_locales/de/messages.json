@@ -76,6 +76,15 @@
     "options.visualisation.height.description": {
         "message": "Die Höhe lässt sich auch direkt mit dem Griff unten rechts an der Visualisierung ziehen."
     },
+    "options.visualisation.arccolour.caption": {
+        "message": "Farbe der Bögen"
+    },
+    "options.visualisation.arccolour.branch": {
+        "message": "Nach Zweig (parallele Verläufe unterscheidbar)"
+    },
+    "options.visualisation.arccolour.author": {
+        "message": "Nach Autor der Antwort"
+    },
     "options.visualisation.zoom.caption": {
         "message": "Standard-Größe"
     },
