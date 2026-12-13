@@ -62,5 +62,5 @@ pref("extensions.threadvis.visualisation.position", "auto");
 pref("extensions.threadvis.visualisation.autowidth", 1200);
 pref("extensions.threadvis.visualisation.height", 100);
 pref("extensions.threadvis.visualisation.arccolour", "branch");
-pref("extensions.threadvis.visualisation.siblinggap", 4);
+pref("extensions.threadvis.visualisation.siblinggap", 2);
 pref("extensions.threadvis.visualisation.lanes", false);

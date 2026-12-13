@@ -1287,16 +1287,21 @@ export class Visualisation {
         // - if visualisation height < available height, try to center as much as possible,
         //   but don't move any arcs outside of viewport, even if centerline is not centered
         // - if visualisation height > available height, center
-        const centerY = availableSize.height / 2;
-        const nowY = thisTopHeight * this.#resize;
-        let deltaY = centerY - nowY;
-        // check if visualisation fits into height, if so, don't move into negative
-        if (this.#stackSize.height <= availableSize.height) {
-            deltaY = Math.max(deltaY, 0);
-        }
-        if (lanes) {
-            // lanes: center the whole block if it fits, otherwise start at the top (scroll vertically)
-            deltaY = Math.max((availableSize.height - (laneArcSpace + laneCount * laneHeight) * this.#resize) / 2, 0);
+        // height of the drawn content: arcs above the centre line, dots, arcs below the centre line
+        const contentHeight = (lanes
+            ? laneArcSpace + laneCount * laneHeight
+            : thisTopHeight + prefDotSize / 2 + prefArcMinHeight + positionedThread.bottomHeight * prefArcDifference)
+            * this.#resize;
+        let deltaY;
+        if (contentHeight <= availableSize.height) {
+            // everything fits: center the whole content block
+            deltaY = (availableSize.height - contentHeight) / 2;
+        } else {
+            // too high: keep the centre line (the messages) in the middle, but never leave empty space
+            // above or below the content
+            const centerY = availableSize.height / 2;
+            const nowY = (lanes ? laneArcSpace : thisTopHeight) * this.#resize;
+            deltaY = Math.min(0, Math.max(availableSize.height - contentHeight, centerY - nowY));
         }
         this.moveVisualisationTo({
             y: deltaY
