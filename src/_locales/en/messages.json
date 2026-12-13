@@ -58,6 +58,12 @@
     "options.visualisation.position.caption": {
         "message": "Position in message header"
     },
+    "options.visualisation.position.auto": {
+        "message": "Automatic: right if the header is wide enough, otherwise own row"
+    },
+    "options.visualisation.autowidth.caption": {
+        "message": "Show on the right from header width (pixels)"
+    },
     "options.visualisation.position.below": {
         "message": "Own row below the header lines (full width)"
     },

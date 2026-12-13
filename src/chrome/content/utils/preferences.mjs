@@ -154,7 +154,8 @@ class PreferencesClass {
         this.#load(PreferenceKeys.VIS_COLOURS_SENT, PREF_STRING, "#ff0000");
         this.#load(PreferenceKeys.VIS_COLOURS_CURRENT, PREF_STRING, "SelectedItem");
         this.#load(PreferenceKeys.VIS_HIDE_ON_SINGLE, PREF_BOOL, false);
-        this.#load(PreferenceKeys.VIS_POSITION, PREF_STRING, "below");
+        this.#load(PreferenceKeys.VIS_POSITION, PREF_STRING, "auto");
+        this.#load(PreferenceKeys.VIS_AUTO_WIDTH, PREF_INT, 1200);
         this.#load(PreferenceKeys.VIS_HEIGHT, PREF_INT, 100);
         this.#load(PreferenceKeys.VIS_HIGHLIGHT, PREF_BOOL, true);
         this.#load(PreferenceKeys.VIS_MINIMAL_WIDTH, PREF_INT, 0);

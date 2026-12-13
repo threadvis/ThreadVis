@@ -58,5 +58,6 @@ pref("extensions.threadvis.svg.width", 1000);
 pref("extensions.threadvis.sentmail.folderflag", true);
 pref("extensions.threadvis.sentmail.identity", true);
 pref("extensions.threadvis.visualisation.hideonsingle", false);
-pref("extensions.threadvis.visualisation.position", "below");
+pref("extensions.threadvis.visualisation.position", "auto");
+pref("extensions.threadvis.visualisation.autowidth", 1200);
 pref("extensions.threadvis.visualisation.height", 100);

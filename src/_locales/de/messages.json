@@ -58,6 +58,12 @@
     "options.visualisation.position.caption": {
         "message": "Position im Nachrichtenkopf"
     },
+    "options.visualisation.position.auto": {
+        "message": "Automatisch: rechts, wenn der Kopf breit genug ist, sonst eigene Zeile"
+    },
+    "options.visualisation.autowidth.caption": {
+        "message": "Ab Kopfbreite (Pixel) rechts anzeigen"
+    },
     "options.visualisation.position.below": {
         "message": "Eigene Zeile unter den Kopfzeilen (volle Breite)"
     },

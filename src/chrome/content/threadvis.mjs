@@ -87,6 +87,21 @@ export class ThreadVis {
     #resizeTimeout;
 
     /**
+     * ResizeObserver on the message header, to switch the position in "auto" mode
+     */
+    #headerResizeObserver;
+
+    /**
+     * Timeout to delay switching the position
+     */
+    #positionTimeout;
+
+    /**
+     * Position currently in use ("right" or "below")
+     */
+    #currentPosition;
+
+    /**
      * Last size the visualisation box had, used to ignore resize notifications without real change
      */
     #lastBoxSize = { width: 0, height: 0 };
@@ -173,6 +188,11 @@ export class ThreadVis {
             Preferences.callback(Preferences.GLODA_ENABLED,
                 (value) => this.#preferenceChanged());
             Preferences.callback(Preferences.VIS_POSITION,
+                (value) => {
+                    this.#positionBox();
+                    this.#preferenceChanged();
+                });
+            Preferences.callback(Preferences.VIS_AUTO_WIDTH,
                 (value) => {
                     this.#positionBox();
                     this.#preferenceChanged();
@@ -380,7 +400,8 @@ export class ThreadVis {
         }
         // get number of visible grid rows
         const rowCount = header.querySelectorAll(".message-header-row:not([hidden])").length;
-        if (Preferences.get(Preferences.VIS_POSITION) === "right") {
+        this.#currentPosition = this.#effectivePosition(header);
+        if (this.#currentPosition === "right") {
             // ThreadVis goes from line 2 till the end
             header.classList.remove("threadvis-below");
             box.style.gridRowStart = "";
@@ -396,6 +417,20 @@ export class ThreadVis {
         // add a mutation observer in case another add-on changes the headers as well (eg Compact Headers)
         // and re-position ourself in case of an attribute change to our dom element
         this.#domMutationObserver?.observe(header, { attributes: true });
+    }
+
+    /**
+     * Get the position to use: the configured one, or for "auto" depending on the width of the header
+     *
+     * @param {Element} header - The message header element
+     * @return {String} - "right" or "below"
+     */
+    #effectivePosition(header) {
+        const position = Preferences.get(Preferences.VIS_POSITION);
+        if (position === "right" || position === "below") {
+            return position;
+        }
+        return header.clientWidth >= Preferences.get(Preferences.VIS_AUTO_WIDTH) ? "right" : "below";
     }
 
     /**
@@ -448,6 +483,24 @@ export class ThreadVis {
             }, 250);
         });
         this.#resizeObserver.observe(box);
+
+        // with position "auto", switch between right and below if the header width crosses the threshold
+        const header = this.#window.document.getElementById("messageHeader");
+        if (header) {
+            this.#headerResizeObserver = new this.#window.ResizeObserver(() => {
+                if (header.clientWidth === 0 || this.#effectivePosition(header) === this.#currentPosition) {
+                    return;
+                }
+                this.#window.clearTimeout(this.#positionTimeout);
+                this.#positionTimeout = this.#window.setTimeout(() => {
+                    this.#positionBox();
+                    if (this.#currentThread) {
+                        this.#visualisation.visualise();
+                    }
+                }, 150);
+            });
+            this.#headerResizeObserver.observe(header);
+        }
     }
 
     /**
@@ -961,7 +1014,9 @@ export class ThreadVis {
             addItem("menu.missing", () => {}, true);
         } else {
             addItem("menu.opentab", () => this.#openMessageInTab(hdr));
-            addItem("menu.openwindow", () => this.openNewMessage(hdr));
+            addItem("menu.openwindow", () => (MailUtils.openMessageInNewWindow
+                ? MailUtils.openMessageInNewWindow(hdr)
+                : this.openNewMessage(hdr)));
             addSeparator();
             addItem("menu.reply", () => this.#composeFor(hdr, Ci.nsIMsgCompType.ReplyToSender));
             addItem("menu.replyall", () => this.#composeFor(hdr, Ci.nsIMsgCompType.ReplyAll));
@@ -1025,6 +1080,8 @@ export class ThreadVis {
         this.#window.gMessageListeners = this.#window.gMessageListeners.filter((item) => item !== this);
         this.#domMutationObserver.disconnect();
         this.#resizeObserver?.disconnect();
+        this.#headerResizeObserver?.disconnect();
         this.#window.clearTimeout(this.#resizeTimeout);
+        this.#window.clearTimeout(this.#positionTimeout);
     }
 }

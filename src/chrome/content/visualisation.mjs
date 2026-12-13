@@ -112,6 +112,11 @@ export class Visualisation {
     #outerBox;
 
     /**
+     * Button to reset the zoom level
+     */
+    #zoomResetButton;
+
+    /**
      * XUL inner box
      */
     #box;
@@ -179,6 +184,32 @@ export class Visualisation {
         this.#box.addEventListener("mousedown", (event) => this.#onMouseDown(event), false);
         this.#document.addEventListener("mouseup", (event) => this.#onMouseUp(event), false);
         this.#box.addEventListener("wheel", (event) => this.#onScroll(event), { passive: false });
+
+        // button to reset the zoom level, only visible if zoomed
+        this.#zoomResetButton = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "button");
+        this.#zoomResetButton.id = "ThreadVisZoomReset";
+        this.#zoomResetButton.hidden = true;
+        this.#zoomResetButton.title = Strings.getString("visualisation.zoomreset");
+        this.#zoomResetButton.addEventListener("mousedown", (event) => event.stopPropagation(), true);
+        this.#zoomResetButton.addEventListener("click", (event) => {
+            event.stopPropagation();
+            this.#zoomReset();
+            this.#resetStack();
+            this.visualise();
+        });
+        this.#outerBox.appendChild(this.#zoomResetButton);
+    }
+
+    /**
+     * Show the zoom reset button with the current zoom level if zoomed, hide it otherwise
+     */
+    #updateZoomButton() {
+        if (!this.#zoomResetButton) {
+            return;
+        }
+        const percent = Math.round(this.#zoom * 100);
+        this.#zoomResetButton.hidden = percent === 100;
+        this.#zoomResetButton.textContent = `${percent} % \u21ba`;
     }
 
     /**
@@ -1114,6 +1145,7 @@ export class Visualisation {
         });
 
         this.#markWaiting(positionedThread.containers);
+        this.#updateZoomButton();
 
         // underline authors if enabled
         this.#colourAuthors(thread.authors);

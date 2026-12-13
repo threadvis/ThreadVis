@@ -105,6 +105,7 @@ splitter.mousehidden:hover {
 }
 
 #ThreadVis {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 3px;
     grid-template-rows: minmax(0, 1fr) 3px;
@@ -194,14 +195,18 @@ splitter.mousehidden:hover {
     grid-column: 1/3 !important;
 }
 
-/* position "below" (default): own row under the header rows, full width, height adjustable by dragging */
-#messageHeader:not([compact]).threadvis.threadvis-below #ThreadVisHeaderBox {
-    grid-column: 1/-1;
+/* height adjustable by dragging, in both positions (in position "right" the spanned header rows grow) */
+#messageHeader:not([compact]).threadvis #ThreadVisHeaderBox {
     height: var(--threadvis-height, 100px);
     min-height: 40px;
     max-height: 600px;
     resize: vertical;
     overflow: hidden;
+}
+
+/* position "below": own row under the header rows, full width */
+#messageHeader:not([compact]).threadvis.threadvis-below #ThreadVisHeaderBox {
+    grid-column: 1/-1;
     border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
     padding-top: 2px;
 }
@@ -245,4 +250,26 @@ splitter.mousehidden:hover {
     white-space: nowrap;
     color: #ff8c00;
     border: 1px solid #ff8c00;
+}
+
+/* zoom reset button, top right of the visualisation, only shown if zoomed */
+#ThreadVisZoomReset {
+    position: absolute;
+    top: 2px;
+    right: 8px;
+    z-index: 2;
+    margin: 0;
+    padding: 1px 6px;
+    min-height: 0;
+    font-size: 11px;
+    line-height: 1.2;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+    background: color-mix(in srgb, Canvas 85%, transparent);
+    color: inherit;
+    cursor: pointer;
+}
+
+#ThreadVisZoomReset[hidden] {
+    display: none;
 }
