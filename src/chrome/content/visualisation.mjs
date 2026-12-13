@@ -35,6 +35,7 @@ import { Scrollbar } from "./scrollbar.mjs";
 import { Strings } from "./utils/strings.mjs";
 import { Timeline } from "./timeline.mjs";
 import { extractEmailAddress } from "./utils/emailparser.mjs";
+import { formatTimeDifference } from "./utils/date.mjs";
 
 export class Visualisation {
 
@@ -264,6 +265,81 @@ export class Visualisation {
             fragment.appendChild(pill);
         }
         this.#pillsContainer.appendChild(fragment);
+    }
+
+    /**
+     * Highlight the reply path of a message: all its ancestors and descendants, dim everything else.
+     *
+     * @param {Container} container - The (raw) container that is hovered, null to remove the highlight
+     */
+    highlightRelated(container) {
+        if (!this.#stack) {
+            return;
+        }
+        if (!container) {
+            this.#stack.classList.remove("tv-hovering");
+            return;
+        }
+        const related = new Set([container.id]);
+        for (let parent = container.parent; parent; parent = parent.parent) {
+            related.add(parent.id);
+        }
+        for (const child of container.children) {
+            related.add(child.id);
+        }
+        for (const [id, vis] of Object.entries(this.#containerVisualisations ?? {})) {
+            vis.setRelated(related.has(id));
+        }
+        // an arc is stored under the id of the child, it belongs to the path if both ends do
+        for (const [id, vis] of Object.entries(this.#arcVisualisations ?? {})) {
+            vis.setRelated(related.has(id));
+        }
+        this.#stack.classList.add("tv-hovering");
+    }
+
+    /**
+     * Mark messages that wait for an answer from the user:
+     * the last message of a branch (no replies) that was not sent by the user and not replied to,
+     * in a thread in which the user took part.
+     * Also show a hint in the info row with the age of the oldest waiting message.
+     *
+     * @param {Array<PositionedContainer>} containers - All positioned containers of the thread
+     */
+    #markWaiting(containers) {
+        const participated = containers.some((container) => container.message && container.isSent);
+        let oldest = null;
+        for (const container of containers) {
+            const raw = container.container;
+            let waiting = false;
+            if (participated && container.message && !container.isSent) {
+                const hasReply = raw.children.some((child) => child.message);
+                const hdr = container.message.msgDbHdr;
+                const replied = hdr ? Boolean(hdr.flags & Ci.nsMsgMessageFlags.Replied) : false;
+                waiting = !hasReply && !replied;
+            }
+            this.#containerVisualisations[container.id]?.setWaiting(waiting);
+            if (waiting && (!oldest || container.message.date < oldest)) {
+                oldest = container.message.date;
+            }
+        }
+
+        if (!this.#pillsContainer) {
+            return;
+        }
+        let badge = this.#document.getElementById("ThreadVisWaiting");
+        if (!oldest) {
+            badge?.remove();
+            return;
+        }
+        if (!badge) {
+            badge = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+            badge.id = "ThreadVisWaiting";
+        }
+        // keep the badge as last element of the row
+        this.#pillsContainer.appendChild(badge);
+        badge.textContent = Strings.getString("visualisation.waiting")
+            .replace("%S", (formatTimeDifference(Date.now() - oldest.getTime()).toolTip || "")
+                .split(" ").slice(0, 4).join(" "));
     }
 
     /**
@@ -1036,6 +1112,8 @@ export class Visualisation {
                 }
             }
         });
+
+        this.#markWaiting(positionedThread.containers);
 
         // underline authors if enabled
         this.#colourAuthors(thread.authors);

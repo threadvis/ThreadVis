@@ -220,4 +220,13 @@ export class ArcVisualisation {
             this.#arc.style.borderRight = `${this.#arcWidth * this.#resize}px solid ${styleBackground}`;
         }
     }
+
+    /**
+     * Mark arc as related to the hovered message (or not)
+     *
+     * @param {Boolean} related - True if related
+     */
+    setRelated(related) {
+        this.#arc?.classList.toggle("tv-related", related);
+    }
 }

@@ -224,3 +224,25 @@ splitter.mousehidden:hover {
     z-index: 1;
     height: 0;
 }
+
+/* hover: dim everything that is not on the reply path of the hovered message */
+#ThreadVisStack.tv-hovering > :not(.tv-related) {
+    filter: opacity(0.25);
+}
+
+/* message waiting for an answer from the user */
+#ThreadVisStack .tv-waiting {
+    outline: 2px solid #ff8c00;
+    outline-offset: 2px;
+}
+
+#ThreadVisWaiting {
+    margin-inline-start: auto;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: #ff8c00;
+    border: 1px solid #ff8c00;
+}
