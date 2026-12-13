@@ -84,15 +84,21 @@ export class Thread {
      * Get all distinct folders the messages of this thread are stored in, sorted by name.
      * The containers of a thread do not change, so the result is computed once and cached.
      *
-     * @return {Array<Object>} - List of { uri, name, account }, unique by uri
+     * @return {Array<Object>} - List of { uri, name, account, count }, unique by uri
      */
     get folders() {
         if (!this.#folders) {
             const byUri = new Map();
             for (const container of this.#containers) {
                 const info = container.message?.folderInfo;
-                if (info?.uri && !byUri.has(info.uri)) {
-                    byUri.set(info.uri, info);
+                if (!info?.uri) {
+                    continue;
+                }
+                const entry = byUri.get(info.uri);
+                if (entry) {
+                    entry.count++;
+                } else {
+                    byUri.set(info.uri, { ...info, count: 1 });
                 }
             }
             this.#folders = [...byUri.values()]

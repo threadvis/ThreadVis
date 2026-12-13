@@ -177,7 +177,7 @@ export class Visualisation {
         this.#document.addEventListener("mousemove", (event) => this.#onMouseMove(event), false);
         this.#box.addEventListener("mousedown", (event) => this.#onMouseDown(event), false);
         this.#document.addEventListener("mouseup", (event) => this.#onMouseUp(event), false);
-        this.#box.addEventListener("DOMMouseScroll", (event) => this.#onScroll(event), false);
+        this.#box.addEventListener("wheel", (event) => this.#onScroll(event), { passive: false });
     }
 
     /**
@@ -250,7 +250,14 @@ export class Visualisation {
                 accountSpan.textContent = folder.account;
                 pill.appendChild(accountSpan);
             }
-            pill.title = folder.account ? `${folder.account} \u2013 ${folder.name}` : folder.name;
+            if (folder.count) {
+                const countSpan = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+                countSpan.classList.add("folder-pill-count");
+                countSpan.textContent = folder.count;
+                pill.appendChild(countSpan);
+            }
+            pill.title = (folder.account ? `${folder.account} \u2013 ${folder.name}` : folder.name)
+                + (folder.count ? ` (${folder.count})` : "");
             if (folder.uri === currentFolderUri) {
                 pill.classList.add("current");
             }
@@ -815,19 +822,40 @@ export class Visualisation {
     }
 
     /**
-     * OnScroll event handler.
-     * If mouse wheel is moved, zoom in and out of visualisation
-     * 
-     * @param {DOMEvent} event - The mouse event that fired
+     * OnScroll (wheel) event handler.
+     * Ctrl + wheel zooms in and out of the visualisation.
+     * The plain wheel pans the visualisation horizontally if it is larger than the viewport,
+     * otherwise the event is left alone so that the message can be scrolled as usual.
+     *
+     * @param {WheelEvent} event - The wheel event that fired
      */
     #onScroll(event) {
-        // event.detail gives number of lines to scroll
-        // positive number means scroll down
-        if (event.detail < 0) {
-            this.#zoomIn();
-        } else {
-            this.#zoomOut();
+        const delta = event.deltaY || event.deltaX;
+        if (!delta) {
+            return;
         }
+        if (event.ctrlKey) {
+            event.preventDefault();
+            // negative delta means wheel up -> zoom in
+            if (delta < 0) {
+                this.#zoomIn();
+            } else {
+                this.#zoomOut();
+            }
+            return;
+        }
+
+        if (!this.#scrollbar?.isShownHorizontal) {
+            return;
+        }
+        event.preventDefault();
+        // convert line/page based deltas to pixels
+        const factor = event.deltaMode === 1 ? 20 : (event.deltaMode === 2 ? this.#box.clientWidth : 1);
+        const currentX = parseFloat(this.#stack.style.left) || 0;
+        const minX = Math.min(this.#box.clientWidth - this.#stack.scrollWidth, 0);
+        const x = Math.max(minX, Math.min(0, currentX - delta * factor));
+        this.moveVisualisationTo({ x });
+        this.#scrollbar.draw();
     }
 
     /**

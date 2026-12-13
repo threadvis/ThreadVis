@@ -92,6 +92,12 @@ splitter.mousehidden:hover {
     font-weight: normal;
 }
 
+#ThreadVisFolderPills .folder-pill-count {
+    flex: 0 0 auto;
+    font-weight: bold;
+    opacity: 0.8;
+}
+
 #ThreadVisFolderPills .folder-pill.current {
     background: SelectedItem;
     color: SelectedItemText;

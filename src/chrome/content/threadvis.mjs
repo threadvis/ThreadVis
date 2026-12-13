@@ -29,6 +29,7 @@
  **********************************************************************************************************************/
 
 const { MailUtils } = ChromeUtils.importESModule("resource:///modules/MailUtils.sys.mjs");
+const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
 
 import { Preferences } from "./utils/preferences.mjs";
 import { Strings } from "./utils/strings.mjs";
@@ -918,6 +919,103 @@ export class ThreadVis {
      */
     openNewMessage(msg) {
         MailUtils.displayMessage(msg);
+    }
+
+    /**
+     * Open the context menu for a single message of the visualisation
+     *
+     * @param {ThreadVis.Message} message - The message (undefined for a missing message)
+     * @param {MouseEvent} event - The contextmenu event (used for positioning)
+     * @param {Window} targetWindow - The window the visualisation is drawn in (main or popup window)
+     */
+    openMessageContextMenu(message, event, targetWindow) {
+        const doc = targetWindow.document;
+        const popupset = doc.getElementById("ThreadVisPopUpTooltips");
+        if (!popupset) {
+            return;
+        }
+        doc.getElementById("ThreadVisMessagePopUp")?.remove();
+        const popup = doc.createXULElement("menupopup");
+        popup.id = "ThreadVisMessagePopUp";
+        popup.addEventListener("popuphidden", () => popup.remove());
+
+        const hdr = message?.msgDbHdr;
+        const addItem = (key, action, disabled = false) => {
+            const item = doc.createXULElement("menuitem");
+            item.setAttribute("label", Strings.getString(key));
+            if (disabled) {
+                item.setAttribute("disabled", "true");
+            }
+            item.addEventListener("command", () => {
+                try {
+                    action();
+                } catch (e) {
+                    console.error("ThreadVis: context menu action failed", e);
+                }
+            });
+            popup.appendChild(item);
+        };
+        const addSeparator = () => popup.appendChild(doc.createXULElement("menuseparator"));
+
+        if (!hdr) {
+            addItem("menu.missing", () => {}, true);
+        } else {
+            addItem("menu.opentab", () => this.#openMessageInTab(hdr));
+            addItem("menu.openwindow", () => this.openNewMessage(hdr));
+            addSeparator();
+            addItem("menu.reply", () => this.#composeFor(hdr, Ci.nsIMsgCompType.ReplyToSender));
+            addItem("menu.replyall", () => this.#composeFor(hdr, Ci.nsIMsgCompType.ReplyAll));
+            addItem("menu.forward", () => this.#composeFor(hdr, Ci.nsIMsgCompType.ForwardInline));
+            addSeparator();
+            addItem("menu.gotofolder", () => MailUtils.displayMessageInFolderTab(hdr));
+            addItem(hdr.isRead ? "menu.markunread" : "menu.markread",
+                () => hdr.folder.markMessagesRead([hdr], !hdr.isRead));
+            addItem(hdr.isFlagged ? "menu.unflag" : "menu.flag",
+                () => hdr.folder.markMessagesFlagged([hdr], !hdr.isFlagged));
+            addSeparator();
+            addItem("menu.copymessageid", () => Cc["@mozilla.org/widget/clipboardhelper;1"]
+                .getService(Ci.nsIClipboardHelper).copyString(`<${hdr.messageId}>`));
+        }
+
+        popupset.appendChild(popup);
+        popup.openPopupAtScreen(event.screenX, event.screenY, true);
+    }
+
+    /**
+     * Open a message in a new tab
+     *
+     * @param {nsIMsgDBHdr} hdr - The message header
+     */
+    #openMessageInTab(hdr) {
+        const tabmail = this.#window.top.document.getElementById("tabmail");
+        if (tabmail) {
+            tabmail.openTab("mailMessageTab", {
+                messageURI: hdr.folder.getUriForMsg(hdr),
+                background: false
+            });
+        } else {
+            MailUtils.displayMessage(hdr);
+        }
+    }
+
+    /**
+     * Open a compose window (reply, reply all, forward) for a message
+     *
+     * @param {nsIMsgDBHdr} hdr - The message header
+     * @param {nsIMsgCompType} type - The compose type
+     */
+    #composeFor(hdr, type) {
+        const [identity] = MailUtils.getIdentityForHeader(hdr);
+        MailServices.compose.OpenComposeWindow(
+            null,
+            hdr,
+            hdr.folder.getUriForMsg(hdr),
+            type,
+            Ci.nsIMsgCompFormat.Default,
+            identity,
+            null,
+            null
+        );
     }
 
     /**

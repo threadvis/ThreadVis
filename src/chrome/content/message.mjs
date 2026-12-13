@@ -52,7 +52,11 @@ const resolveFolderInfo = (uri) => {
         if (folder) {
             const names = [];
             for (let current = folder; current && !current.isServer; current = current.parent) {
-                names.unshift(current.prettyName);
+                // some account types (e.g. Exchange) may return an empty prettyName
+                const name = current.prettyName || current.localizedName || current.name;
+                if (name) {
+                    names.unshift(name);
+                }
             }
             if (names.length > 0) {
                 return {

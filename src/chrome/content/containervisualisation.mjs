@@ -315,6 +315,7 @@ export class ContainerVisualisation {
 
         this.#stack.appendChild(this.#click);
         this.#click.addEventListener("click", (event) => this.#onMouseClick(event), true);
+        this.#click.addEventListener("contextmenu", (event) => this.#onContextMenu(event), true);
 
         // prevent mousedown event from bubbling to box object
         // prevent dragging of visualisation by clicking on message
@@ -365,6 +366,21 @@ export class ContainerVisualisation {
                 elem.callback(this.#container.message);
             }
         }
+    }
+
+    /**
+     * Context menu event handler: show the message context menu instead of the general one
+     *
+     * @param {MouseEvent} event - The contextmenu event
+     */
+    #onContextMenu(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        let elem = this.#threadvis;
+        if (elem.isPopupVisualisation) {
+            elem = this.#threadvis.window.opener.ThreadVis;
+        }
+        elem.openMessageContextMenu(this.#container.message, event, this.#threadvis.window);
     }
 
     /**
