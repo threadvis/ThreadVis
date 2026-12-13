@@ -62,6 +62,7 @@ const init = async () => {
         { key: PreferenceKeys.VIS_HEIGHT, type: "integer"},
         { key: PreferenceKeys.VIS_AUTO_WIDTH, type: "integer"},
         { key: PreferenceKeys.VIS_ARC_COLOUR, type: "string"},
+        { key: PreferenceKeys.VIS_SIBLING_GAP, type: "integer"},
         { key: PreferenceKeys.VIS_HIGHLIGHT, type: "bool"},
         { key: PreferenceKeys.VIS_OPACITY, type: "string"},
         { key: PreferenceKeys.VIS_COLOUR, type: "string"},

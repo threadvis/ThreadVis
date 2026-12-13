@@ -94,6 +94,9 @@
     "options.visualisation.colour.add": {
         "message": "Farbe hinzufügen"
     },
+    "options.visualisation.size.siblinggap": {
+        "message": "Zusätzliche Bogenstufen bei mehreren Antworten auf eine Nachricht"
+    },
     "options.visualisation.zoom.caption": {
         "message": "Standard-Größe"
     },

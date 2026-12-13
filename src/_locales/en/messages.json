@@ -94,6 +94,9 @@
     "options.visualisation.colour.add": {
         "message": "Add colour"
     },
+    "options.visualisation.size.siblinggap": {
+        "message": "Extra arc levels between multiple replies to one message"
+    },
     "options.visualisation.zoom.caption": {
         "message": "Default Size"
     },

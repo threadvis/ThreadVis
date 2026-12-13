@@ -150,6 +150,9 @@ export class PositionedThread {
         // init heights
         const currentArcHeightIncoming = {};
         const currentArcHeightOutgoing = {};
+        // height of the last arc drawn from a parent, to separate multiple replies to the same message
+        const lastSiblingHeight = {};
+        const siblingGap = Preferences.get(Preferences.VIS_SIBLING_GAP);
 
         this.#containers.forEach((container, index) => {
             currentArcHeightIncoming[container.id] = [];
@@ -162,7 +165,8 @@ export class PositionedThread {
                 // find a free arc height between the parent message and this one
                 // since we want to draw an arc between this message and its parent,
                 // and we do not want any arcs to overlap
-                let freeHeight = 1;
+                // if the parent already has a reply, start above it so that parallel replies are clearly separated
+                let freeHeight = lastSiblingHeight[parent.id] ? lastSiblingHeight[parent.id] + siblingGap : 1;
                 while (
                     this.#containers.slice(parentIndex, index).some((containerBetween) => {
                         if (
@@ -186,6 +190,7 @@ export class PositionedThread {
                 currentArcHeightIncoming[container.id][freeHeight] = 1;
 
                 container.arcHeight = freeHeight;
+                lastSiblingHeight[parent.id] = freeHeight;
             }
         });
     }

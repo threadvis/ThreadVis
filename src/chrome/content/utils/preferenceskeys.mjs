@@ -150,6 +150,10 @@ export const PreferenceKeys = {
     VIS_ARC_COLOUR:
         PreferenceBranch + "visualisation.arccolour",
 
+    // additional arc levels between multiple replies to the same message
+    VIS_SIBLING_GAP:
+        PreferenceBranch + "visualisation.siblinggap",
+
     // hide if only one message shown
     VIS_HIDE_ON_SINGLE:
         PreferenceBranch + "visualisation.hideonsingle",

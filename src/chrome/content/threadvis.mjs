@@ -192,6 +192,8 @@ export class ThreadVis {
                     this.#positionBox();
                     this.#preferenceChanged();
                 });
+            Preferences.callback(Preferences.VIS_SIBLING_GAP,
+                (value) => this.#preferenceChanged());
             Preferences.callback(Preferences.VIS_ARC_COLOUR,
                 (value) => this.#preferenceChanged());
             Preferences.callback(Preferences.VIS_AUTO_WIDTH,
