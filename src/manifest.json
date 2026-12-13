@@ -33,7 +33,8 @@
     "applications": {
         "gecko": {
             "id": "{A23E4120-431F-4753-AE53-5D028C42CFDC}",
-            "strict_min_version": "128.0"
+            "strict_min_version": "128.0",
+            "update_url": "https://raw.githubusercontent.com/hndrk-fegko/ThreadVis/main/updates.json"
         }
     },
     "name": "__MSG_extensionName__",

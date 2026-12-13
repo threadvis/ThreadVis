@@ -1,0 +1,17 @@
+{
+  "addons": {
+    "{A23E4120-431F-4753-AE53-5D028C42CFDC}": {
+      "updates": [
+        {
+          "version": "3.6.24.1",
+          "update_link": "https://github.com/hndrk-fegko/ThreadVis/releases/download/v3.6.24.1/threadvis-3.6.24.1.xpi",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "128.0"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

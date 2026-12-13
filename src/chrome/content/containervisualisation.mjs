@@ -258,7 +258,10 @@ export class ContainerVisualisation {
             folder.appendChild(folderText);
             folderLabel.setAttribute("value", Strings.getString("tooltip.folder"));
             folderLabel.style.fontWeight = "bold";
-            folderText.setAttribute("value", this.#container.message.folderName);
+            const folderInfo = this.#container.message.folderInfo;
+            folderText.setAttribute("value", folderInfo.account
+                ? `${folderInfo.name} (${folderInfo.account})`
+                : folderInfo.name);
 
             const body = this.#document.createXULElement("description");
             const bodyText = this.#document.createTextNode(this.#container.message.body);

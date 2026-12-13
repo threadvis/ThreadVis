@@ -46,7 +46,7 @@ timestamp=`date +"%s"`
 # ######################################################################################################################
 
 rm -Rf build/*
-mkdir build/src
+mkdir -p build/src
 
 
 
@@ -71,13 +71,13 @@ fi
 # update in user-visible files
 for f in $(find build/ -name '*.json' -or -name '*.dtd')
 do
-    sed -i '' -e "s/\[\[version\]\]/${versionstring}/g" $f
+    sed -i.bak -e "s/\[\[version\]\]/${versionstring}/g" "$f" && rm -f "$f.bak"
 done
 
 # update in all files
 for f in $(find build/ -name '*.js' -or -name '*.mjs' -or -name '*.xhtml' -or -name '*.css' -or -name '*.json')
 do
-    sed -i '' -e "s/[$]Id[$]/${versionstring}/g" $f
+    sed -i.bak -e "s/[$]Id[$]/${versionstring}/g" "$f" && rm -f "$f.bak"
 done
 
 

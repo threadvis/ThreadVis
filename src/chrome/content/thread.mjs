@@ -41,6 +41,11 @@ export class Thread {
 
     #authors = {};
 
+    /**
+     * Cached list of folders the messages of this thread are in, see folders
+     */
+    #folders;
+
     constructor(containers) {
         Object.seal(this);
         this.#containers = containers
@@ -73,6 +78,27 @@ export class Thread {
 
     get authors() {
         return this.#authors;
+    }
+
+    /**
+     * Get all distinct folders the messages of this thread are stored in, sorted by name.
+     * The containers of a thread do not change, so the result is computed once and cached.
+     *
+     * @return {Array<Object>} - List of { uri, name, account }, unique by uri
+     */
+    get folders() {
+        if (!this.#folders) {
+            const byUri = new Map();
+            for (const container of this.#containers) {
+                const info = container.message?.folderInfo;
+                if (info?.uri && !byUri.has(info.uri)) {
+                    byUri.set(info.uri, info);
+                }
+            }
+            this.#folders = [...byUri.values()]
+                .sort((a, b) => a.name.localeCompare(b.name) || a.account.localeCompare(b.account));
+        }
+        return this.#folders;
     }
 
     /**

@@ -32,11 +32,73 @@ import { Preferences } from "./utils/preferences.mjs";
 import { References } from "./utils/references.mjs";
 import { SentMailIdentities }  from "./utils/sentmailidentities.mjs";
 
+const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+
+/**
+ * Resolve a folder URI to human-readable folder information.
+ *
+ * Uses the folder lookup service to get the localised folder names (e.g. "Posteingang" instead of "INBOX") and
+ * the account name. Falls back to parsing the URI if the folder cannot be found (e.g. stale gloda data).
+ *
+ * @param {String} uri - The folder URI
+ * @return {Object} - { uri, name, account }
+ */
+const resolveFolderInfo = (uri) => {
+    if (!uri) {
+        return { uri: "", name: "", account: "" };
+    }
+    try {
+        const folder = MailServices.folderLookup.getFolderForURL(uri);
+        if (folder) {
+            const names = [];
+            for (let current = folder; current && !current.isServer; current = current.parent) {
+                names.unshift(current.prettyName);
+            }
+            if (names.length > 0) {
+                return {
+                    uri,
+                    name: names.join("/"),
+                    account: folder.server?.prettyName ?? ""
+                };
+            }
+        }
+    } catch (e) {
+        // fall through to URI parsing
+    }
+    return { uri, name: folderNameFromURI(uri), account: "" };
+};
+
+/**
+ * Extract the folder path from a folder URI,
+ * e.g. "imap://user@server/INBOX/Projects" -> "INBOX/Projects"
+ *
+ * @param {String} uri - The folder URI
+ * @return {String} - The folder path, or the URI itself if it cannot be parsed
+ */
+const folderNameFromURI = (uri) => {
+    try {
+        const path = new URL(uri).pathname.replace(/^\//, "");
+        try {
+            return decodeURIComponent(path) || uri;
+        } catch (e) {
+            // invalid percent-encoding, use raw path
+            return path || uri;
+        }
+    } catch (e) {
+        return uri;
+    }
+};
+
 export class Message {
     /**
      * {GlodaMessage} object
      */
     #glodaMessage;
+
+    /**
+     * Cached folder information, see folderInfo
+     */
+    #folderInfo;
 
     /**
      * Constructor
@@ -72,34 +134,28 @@ export class Message {
     }
 
     /**
-     * Get human-readable folder name from the folder URI
-     * e.g. "mailbox://user@server/INBOX/Projects" -> "INBOX/Projects"
-     * 
-     * @return {String} - The human-readable folder name
+     * Get human-readable folder information for the folder the message is in.
+     * Resolved lazily on first access and cached for the lifetime of this message object.
+     *
+     * @return {Object}
+     *          .uri - The folder URI
+     *          .name - The localised folder path below the account, e.g. "Inbox/Projects"
+     *          .account - The display name of the account the folder belongs to (may be empty)
+     */
+    get folderInfo() {
+        if (this.#folderInfo === undefined) {
+            this.#folderInfo = resolveFolderInfo(this.#glodaMessage.folderURI);
+        }
+        return this.#folderInfo;
+    }
+
+    /**
+     * Get human-readable folder name (path below the account) of the message
+     *
+     * @return {String} - The human-readable folder name, empty if unknown
      */
     get folderName() {
-        const uri = this.#glodaMessage.folderURI;
-        if (!uri) {
-            return "";
-        }
-        try {
-            // folderURI format: "mailbox://user@server/folder/subfolder"
-            // or "imap://user@server/folder/subfolder"
-            // Extract the path after the server part
-            const url = new URL(uri);
-            // pathname starts with "/", remove leading slash
-            let path;
-            try {
-                path = decodeURIComponent(url.pathname).replace(/^\//, "");
-            } catch (e) {
-                // invalid percent-encoding in pathname, use raw pathname
-                path = url.pathname.replace(/^\//, "");
-            }
-            return path || uri;
-        } catch (e) {
-            // fallback: return raw URI
-            return uri;
-        }
+        return this.folderInfo.name;
     }
 
     /**

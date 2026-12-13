@@ -1,0 +1,78 @@
+# Builds the add-on and publishes it as a GitHub release whenever src/version changes on main.
+# Afterwards updates.json is rewritten so that Thunderbird/Betterbird installations
+# (manifest update_url) pick up the new version automatically.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [src/**]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(tr -d '[:space:]' < src/version)
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
+            echo "::error::src/version '$version' is not a valid add-on version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Validate JSON files
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          # the JSON files carry a // comment header; strip it before validating
+          for f in $(find src -name '*.json'); do sed '/^\/\//d' "$f" | python3 -m json.tool > /dev/null; done
+
+      - name: Build XPI
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          bash build.sh
+          cp build/ThreadVis.xpi "threadvis-${{ steps.version.outputs.version }}.xpi"
+          unzip -p "threadvis-${{ steps.version.outputs.version }}.xpi" manifest.json | grep -q '"version": "${{ steps.version.outputs.version }}"'
+
+      - name: Create release
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" \
+            "threadvis-${{ steps.version.outputs.version }}.xpi" \
+            --target "${{ github.sha }}" \
+            --title "ThreadVis ${{ steps.version.outputs.version }}" \
+            --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Update updates.json
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          scripts/write-updates-json.sh "${{ steps.version.outputs.version }}" "${{ github.repository }}"
+          if git diff --quiet -- updates.json; then
+            echo "updates.json already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates.json
+          git commit -m "updates.json: point to ${{ steps.version.outputs.version }}"
+          git push origin HEAD:main

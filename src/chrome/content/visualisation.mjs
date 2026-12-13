@@ -151,6 +151,11 @@ export class Visualisation {
     #pillsContainer;
 
     /**
+     * Key describing the currently rendered folder pills, used to avoid needless DOM updates
+     */
+    #pillsKey = "";
+
+    /**
      * Constructor for visualisation class
      * 
      * @return {ThreadVis.Visualisation} A new visualisation object
@@ -200,34 +205,49 @@ export class Visualisation {
      * Clear folder pills from the always-visible area
      */
     #clearFolderPills() {
-        if (this.#pillsContainer) {
-            while (this.#pillsContainer.firstChild) {
-                this.#pillsContainer.removeChild(this.#pillsContainer.firstChild);
-            }
-        }
+        this.#pillsKey = "";
+        this.#pillsContainer?.replaceChildren();
     }
 
     /**
-     * Render folder pills in the always-visible area above the visualisation
-     * 
-     * @param {Array<String>} threadFolders - All unique folder names in the thread
-     * @param {String} currentFolder - The folder name of the currently selected message
+     * Render folder pills in the always-visible area above the visualisation.
+     * The DOM is only touched if the folders or the selected folder changed (e.g. not on zoom or redraw).
+     *
+     * @param {Array<Object>} folders - All distinct folders of the thread ({ uri, name, account })
+     * @param {String} currentFolderUri - The folder URI of the currently selected message
      */
-    #renderFolderPills(threadFolders, currentFolder) {
+    #renderFolderPills(folders, currentFolderUri) {
+        if (!this.#pillsContainer) {
+            return;
+        }
+        const key = folders.map((folder) => folder.uri).join("\n") + "\n#" + (currentFolderUri ?? "");
+        if (key === this.#pillsKey) {
+            return;
+        }
         this.#clearFolderPills();
-        if (!this.#pillsContainer || threadFolders.length === 0) {
+        this.#pillsKey = key;
+        if (folders.length === 0) {
             return;
         }
 
-        for (const folderName of threadFolders) {
-            const pill = this.#document.createElement("span");
-            pill.textContent = folderName;
+        // only prefix the account name if the same folder name exists in more than one account
+        const nameCount = new Map();
+        folders.forEach((folder) => nameCount.set(folder.name, (nameCount.get(folder.name) ?? 0) + 1));
+
+        const fragment = this.#document.createDocumentFragment();
+        for (const folder of folders) {
+            const pill = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
             pill.classList.add("folder-pill");
-            if (folderName === currentFolder) {
+            pill.textContent = nameCount.get(folder.name) > 1 && folder.account
+                ? `${folder.account}: ${folder.name}`
+                : folder.name;
+            pill.title = folder.account ? `${folder.account} \u2013 ${folder.name}` : folder.name;
+            if (folder.uri === currentFolderUri) {
                 pill.classList.add("current");
             }
-            this.#pillsContainer.appendChild(pill);
+            fragment.appendChild(pill);
         }
+        this.#pillsContainer.appendChild(fragment);
     }
 
     /**
@@ -900,6 +920,10 @@ export class Visualisation {
         // remember current thread to redraw after zoom
         this.#currentThread = thread;
 
+        // render folder pills in the always-visible area above the visualisation.
+        // this has to happen before measuring the available size, as the pills take up vertical space
+        this.#renderFolderPills(thread.folders, thread.selected?.message?.folderInfo.uri);
+
         // calculate positions of containers
         const availableSize = this.#boxSize;
         const width = availableSize.width * this.#zoom;
@@ -914,17 +938,6 @@ export class Visualisation {
         } else {
             this.#resize = 1 * this.#zoom;
         }
-
-        // collect all unique folder names from the thread for folder pill display
-        const threadFolders = [...new Set(
-            positionedThread.containers
-                .filter((container) => container.message?.folderName)
-                .map((container) => container.message.folderName)
-        )].sort();
-
-        // render folder pills in the always-visible area above the visualisation
-        const currentMessageFolder = positionedThread.selected?.message?.folderName;
-        this.#renderFolderPills(threadFolders, currentMessageFolder);
 
         positionedThread.containers.forEach((container) => {
             let colour = this.#COLOUR_DUMMY;

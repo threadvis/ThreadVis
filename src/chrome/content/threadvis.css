@@ -68,17 +68,19 @@ splitter.mousehidden:hover {
     font-size: 11px;
     margin: 0;
     line-height: 1.2;
+    max-width: 20em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* follow the current (light or dark) theme */
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    color: inherit;
 }
 
 #ThreadVisFolderPills .folder-pill.current {
-    background: #2952a3;
-    color: #ffffff;
+    background: SelectedItem;
+    color: SelectedItemText;
     font-weight: bold;
-}
-
-#ThreadVisFolderPills .folder-pill:not(.current) {
-    background: #e0e0e0;
-    color: #000000;
 }
 
 #ThreadVis {
