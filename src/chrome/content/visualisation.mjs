@@ -28,7 +28,7 @@
  * JavaScript file to visualise message relationships (threads).
  **********************************************************************************************************************/
 
-import { ArcVisualisation } from "./arcvisualisation.mjs";
+import { ArcVisualisation, ElbowVisualisation } from "./arcvisualisation.mjs";
 import { ContainerVisualisation } from "./containervisualisation.mjs";
 import { Preferences } from "./utils/preferences.mjs";
 import { Scrollbar } from "./scrollbar.mjs";
@@ -374,6 +374,34 @@ export class Visualisation {
             }
         }
         return colours;
+    }
+
+    /**
+     * Assign a lane (row) to every container for the view "branches below each other".
+     * The first reply to a message continues on the lane of the message, every further reply starts a new lane.
+     *
+     * @param {Array<PositionedContainer>} containers - All positioned containers of the thread
+     * @return {Map<String, Number>} - Container id -> lane index (0 = top)
+     */
+    static #getLanes(containers) {
+        const lanes = new Map();
+        const continued = new Set();
+        let next = 1;
+        const sorted = [...containers].sort((a, b) => a.x - b.x);
+        for (const container of sorted) {
+            const parent = container.container.parent;
+            if (!parent || !lanes.has(parent.id)) {
+                lanes.set(container.id, lanes.size === 0 ? 0 : (parent ? next++ : 0));
+                continue;
+            }
+            if (!continued.has(parent.id)) {
+                continued.add(parent.id);
+                lanes.set(container.id, lanes.get(parent.id));
+            } else {
+                lanes.set(container.id, next++);
+            }
+        }
+        return lanes;
     }
 
     /**
@@ -1122,11 +1150,26 @@ export class Visualisation {
         const height = availableSize.height * this.#zoom;
         const positionedThread = thread.getPositioned(width);
 
-        const thisTopHeight = prefDotSize / 2 + prefArcMinHeight + positionedThread.topHeight * prefArcDifference;
+        // view "branches below each other": every branch gets its own lane
+        const lanesEnabled = Preferences.get(Preferences.VIS_LANES);
+        const lanes = lanesEnabled ? Visualisation.#getLanes(positionedThread.containers) : null;
+        const laneCount = lanes ? Math.max(...lanes.values(), 0) + 1 : 1;
+        // in lane mode, arcs within a lane only connect consecutive messages, so one arc level is enough
+        const laneArcSpace = prefDotSize / 2 + prefArcMinHeight + prefArcDifference;
+        const laneHeight = laneArcSpace + prefDotSize + 4;
+
+        const thisTopHeight = lanes
+            ? laneArcSpace
+            : prefDotSize / 2 + prefArcMinHeight + positionedThread.topHeight * prefArcDifference;
+        const laneTop = (container) => thisTopHeight + (lanes ? (lanes.get(container.id) ?? 0) * laneHeight : 0);
 
         // do final resizing
         if (defaultZoom === "fit") {
             this.#resize = this.#getResize(positionedThread.size, Math.max(positionedThread.topHeight, positionedThread.bottomHeight), width, height);
+            if (lanes) {
+                const needed = laneArcSpace + laneCount * laneHeight;
+                this.#resize = Math.min(this.#resize, height / needed);
+            }
         } else {
             this.#resize = 1 * this.#zoom;
         }
@@ -1164,9 +1207,9 @@ export class Visualisation {
                 // only display black circle to highlight selected message
                 // if we are using more than one colour
                 const circle = prefColour === "single" ? false : true;
-                this.#containerVisualisations[container.id] = this.#drawDot(container, colour, container.x, thisTopHeight, container.selected, circle, opacity);
+                this.#containerVisualisations[container.id] = this.#drawDot(container, colour, container.x, laneTop(container), container.selected, circle, opacity);
             } else {
-                this.#containerVisualisations[container.id].redraw(this.#resize, container.x, thisTopHeight, container.selected, colour, opacity);
+                this.#containerVisualisations[container.id].redraw(this.#resize, container.x, laneTop(container), container.selected, colour, opacity);
             }
 
             // draw arc
@@ -1193,7 +1236,19 @@ export class Visualisation {
                     colour = branchColours.get(container.id);
                 }
 
-                if (!keepExisting) {
+                if (lanes) {
+                    const parentTop = laneTop(container.parent);
+                    const childTop = laneTop(container);
+                    if (!keepExisting) {
+                        this.#arcVisualisations[container.id] = parentTop === childTop
+                            ? this.#drawArc(colour, "top", 1, container.parent.x, container.x, childTop, opacity)
+                            : new ElbowVisualisation(this.#document, this.#stack, this.#resize, colour,
+                                container.parent.x, container.x, parentTop, childTop, opacity);
+                    } else {
+                        this.#arcVisualisations[container.id].redraw(this.#resize, container.parent.x, container.x,
+                            parentTop === childTop ? childTop : parentTop, colour, opacity, childTop);
+                    }
+                } else if (!keepExisting) {
                     this.#arcVisualisations[container.id] = this.#drawArc(colour, position, arcHeight, container.parent.x, container.x, thisTopHeight, opacity);
                 } else {
                     this.#arcVisualisations[container.id].redraw(this.#resize, container.parent.x, container.x, thisTopHeight, colour, opacity);
@@ -1238,6 +1293,10 @@ export class Visualisation {
         // check if visualisation fits into height, if so, don't move into negative
         if (this.#stackSize.height <= availableSize.height) {
             deltaY = Math.max(deltaY, 0);
+        }
+        if (lanes) {
+            // lanes: center the whole block if it fits, otherwise start at the top (scroll vertically)
+            deltaY = Math.max((availableSize.height - (laneArcSpace + laneCount * laneHeight) * this.#resize) / 2, 0);
         }
         this.moveVisualisationTo({
             y: deltaY

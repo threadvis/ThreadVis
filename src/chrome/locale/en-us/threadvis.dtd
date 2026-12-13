@@ -33,6 +33,7 @@
 <!ENTITY popup.popupwindow          "Display in Separate Window">
 <!ENTITY popup.settings             "Settings...">
 <!ENTITY popup.exportsvg            "Export as SVG...">
+<!ENTITY popup.lanes                "Show branches below each other">
 <!ENTITY popupwindow.title          "ThreadVis Visualisation">
 <!ENTITY zoomin.tooltip             "Zoom In">
 <!ENTITY zoomout.tooltip            "Zoom Out">

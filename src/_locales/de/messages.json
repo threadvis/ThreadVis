@@ -97,6 +97,12 @@
     "options.visualisation.size.siblinggap": {
         "message": "Zusätzliche Bogenstufen bei mehreren Antworten auf eine Nachricht"
     },
+    "options.visualisation.lanes.caption": {
+        "message": "Zweige untereinander anzeigen"
+    },
+    "options.visualisation.lanes.description": {
+        "message": "Jeder Zweig eines Threads bekommt eine eigene Zeile. Übersichtlich bei parallelen Verläufen, braucht bei langen Threads aber viel Höhe. Auch über das Rechtsklickmenü der Visualisierung umschaltbar."
+    },
     "options.visualisation.zoom.caption": {
         "message": "Standard-Größe"
     },

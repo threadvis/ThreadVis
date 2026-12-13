@@ -192,6 +192,8 @@ export class ThreadVis {
                     this.#positionBox();
                     this.#preferenceChanged();
                 });
+            Preferences.callback(Preferences.VIS_LANES,
+                (value) => this.#preferenceChanged());
             Preferences.callback(Preferences.VIS_SIBLING_GAP,
                 (value) => this.#preferenceChanged());
             Preferences.callback(Preferences.VIS_ARC_COLOUR,
@@ -976,6 +978,22 @@ export class ThreadVis {
      */
     openNewMessage(msg) {
         MailUtils.displayMessage(msg);
+    }
+
+    /**
+     * Toggle the view "branches below each other"
+     */
+    toggleLanes() {
+        Preferences.set(Preferences.VIS_LANES, !Preferences.get(Preferences.VIS_LANES));
+    }
+
+    /**
+     * Is the view "branches below each other" enabled?
+     *
+     * @return {Boolean}
+     */
+    get lanesEnabled() {
+        return Preferences.get(Preferences.VIS_LANES);
     }
 
     /**

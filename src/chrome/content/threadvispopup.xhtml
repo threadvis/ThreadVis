@@ -48,11 +48,15 @@
     <html:link rel="stylesheet" href="chrome://threadvis/content/threadvis.css" />
 
     <popupset>
-        <menupopup id="ThreadVisPopUp">
+        <menupopup id="ThreadVisPopUp"
+                   onpopupshowing="document.getElementById('ThreadVisToggleLanes').setAttribute('checked', window.opener.ThreadVis.lanesEnabled ? 'true' : 'false');">
             <menuitem label="&popup.legend;"
                       oncommand="window.ThreadVis.displayLegendWindow();" />
             <menuitem label="&popup.exportsvg;"
                       oncommand="window.ThreadVis.visualisation.exportToSVG();" />
+            <menuseparator />
+            <menuitem label="&popup.lanes;" type="checkbox" id="ThreadVisToggleLanes"
+                      oncommand="window.opener.ThreadVis.toggleLanes();" />
             </menupopup>
     </popupset>
     <popupset id="ThreadVisPopUpTooltips" />

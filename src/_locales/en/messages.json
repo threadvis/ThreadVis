@@ -97,6 +97,12 @@
     "options.visualisation.size.siblinggap": {
         "message": "Extra arc levels between multiple replies to one message"
     },
+    "options.visualisation.lanes.caption": {
+        "message": "Show branches below each other"
+    },
+    "options.visualisation.lanes.description": {
+        "message": "Every branch of a thread gets its own row. Clear for parallel branches, but needs a lot of height for long threads. Can also be toggled from the visualisation's context menu."
+    },
     "options.visualisation.zoom.caption": {
         "message": "Default Size"
     },

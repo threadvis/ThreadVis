@@ -154,6 +154,10 @@ export const PreferenceKeys = {
     VIS_SIBLING_GAP:
         PreferenceBranch + "visualisation.siblinggap",
 
+    // view "branches below each other": every branch of the thread gets its own row
+    VIS_LANES:
+        PreferenceBranch + "visualisation.lanes",
+
     // hide if only one message shown
     VIS_HIDE_ON_SINGLE:
         PreferenceBranch + "visualisation.hideonsingle",

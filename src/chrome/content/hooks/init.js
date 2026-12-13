@@ -85,6 +85,11 @@ var onLoad = async (isAddonActivation) => {
         .addEventListener("command", () => ThreadVisInstance.displayLegendWindow());
     document.getElementById("ThreadVisExportSVG")
         .addEventListener("command", () => ThreadVisInstance.visualisation.exportToSVG());
+    document.getElementById("ThreadVisToggleLanes")
+        .addEventListener("command", () => ThreadVisInstance.toggleLanes());
+    document.getElementById("ThreadVisPopUp")
+        .addEventListener("popupshowing", () => document.getElementById("ThreadVisToggleLanes")
+            .setAttribute("checked", ThreadVisInstance.lanesEnabled ? "true" : "false"));
 };
 
 /**
@@ -116,6 +121,10 @@ const injectVisualisation = () => {
                           id="ThreadVisOpenLegendWindow" />
                 <menuitem label="&popup.exportsvg;"
                           id="ThreadVisExportSVG" />
+                <menuseparator />
+                <menuitem label="&popup.lanes;"
+                          type="checkbox"
+                          id="ThreadVisToggleLanes" />
             </menupopup>
         </popupset>
         <popupset id="ThreadVisPopUpTooltips">
