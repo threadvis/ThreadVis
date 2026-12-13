@@ -93,3 +93,31 @@ input[type="number"].size3 {
     margin-top: 2em;
     font-weight: 600;
 }
+
+.colour-editor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.colour-editor input[type="color"] {
+    width: 2.5em;
+    height: 1.8em;
+    padding: 0;
+    border: 1px solid #b1b1b3;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.colour-editor .colour-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+}
+
+.colour-editor button {
+    min-width: 0;
+    padding: 0 6px;
+}

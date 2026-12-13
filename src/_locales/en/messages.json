@@ -85,6 +85,15 @@
     "options.visualisation.arccolour.author": {
         "message": "By author of the reply"
     },
+    "options.visualisation.colour.systemcolour": {
+        "message": "Use system selection colour (follows light and dark theme)"
+    },
+    "options.visualisation.colour.remove": {
+        "message": "Remove colour"
+    },
+    "options.visualisation.colour.add": {
+        "message": "Add colour"
+    },
     "options.visualisation.zoom.caption": {
         "message": "Default Size"
     },
