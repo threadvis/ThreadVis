@@ -134,6 +134,14 @@ export const PreferenceKeys = {
     VIS_COLOURS_CURRENT:
         PreferenceBranch + "visualisation.colours.current",
 
+    // position of the visualisation in the message header: "below" (own row under the headers) or "right"
+    VIS_POSITION:
+        PreferenceBranch + "visualisation.position",
+
+    // height in pixels of the visualisation if shown as own row below the headers
+    VIS_HEIGHT:
+        PreferenceBranch + "visualisation.height",
+
     // hide if only one message shown
     VIS_HIDE_ON_SINGLE:
         PreferenceBranch + "visualisation.hideonsingle",

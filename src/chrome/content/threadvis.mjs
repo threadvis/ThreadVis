@@ -75,6 +75,22 @@ export class ThreadVis {
     #domMutationObserver;
 
     /**
+     * A ResizeObserver to redraw the visualisation if its size changes
+     * (e.g. resized message pane or the user dragged the height of the box)
+     */
+    #resizeObserver;
+
+    /**
+     * Timeout to delay redraw and storing the height after a resize
+     */
+    #resizeTimeout;
+
+    /**
+     * Last size the visualisation box had, used to ignore resize notifications without real change
+     */
+    #lastBoxSize = { width: 0, height: 0 };
+
+    /**
      * Create a new ThreadVis instance
      *
      * @param window window to draw in
@@ -155,6 +171,15 @@ export class ThreadVis {
                 (value) => this.#preferenceChanged());
             Preferences.callback(Preferences.GLODA_ENABLED,
                 (value) => this.#preferenceChanged());
+            Preferences.callback(Preferences.VIS_POSITION,
+                (value) => {
+                    this.#positionBox();
+                    this.#preferenceChanged();
+                });
+            Preferences.callback(Preferences.VIS_HEIGHT,
+                (value) => this.#applyHeight());
+
+            this.#observeResize();
 
             if (!this.#isEnabledGloda) {
                 this.#deleteBox();
@@ -340,22 +365,88 @@ export class ThreadVis {
     }
 
     /**
-     * Position box in header, right column, from line 2 till the end
+     * Position box in header.
+     * Either as own row below all header rows, spanning the full width ("below", default),
+     * or in the right column, from line 2 till the end ("right").
      */
     #positionBox() {
         // disconnect observer to avoid creating a feedback loop
         this.#domMutationObserver?.disconnect();
+        const header = this.#window.document.getElementById("messageHeader");
+        const box = this.#window.document.getElementById("ThreadVisHeaderBox");
+        if (!header || !box) {
+            return;
+        }
         // get number of visible grid rows
-        const rowCount = this.#window.document.getElementById("messageHeader")
-            .querySelectorAll(".message-header-row:not([hidden])").length;
-        // ThreadVis goes from line 3 till the end
-        this.#window.document.getElementById("ThreadVisHeaderBox").style.gridRowEnd = rowCount + 1;
-        this.#window.document.getElementById("messageHeader")?.classList.add("threadvis");
+        const rowCount = header.querySelectorAll(".message-header-row:not([hidden])").length;
+        if (Preferences.get(Preferences.VIS_POSITION) === "right") {
+            // ThreadVis goes from line 2 till the end
+            header.classList.remove("threadvis-below");
+            box.style.gridRowStart = "";
+            box.style.gridRowEnd = rowCount + 1;
+        } else {
+            // ThreadVis gets its own row after the last header row
+            header.classList.add("threadvis-below");
+            box.style.gridRowStart = rowCount + 1;
+            box.style.gridRowEnd = "";
+        }
+        this.#applyHeight();
+        header.classList.add("threadvis");
         // add a mutation observer in case another add-on changes the headers as well (eg Compact Headers)
         // and re-position ourself in case of an attribute change to our dom element
-        this.#domMutationObserver?.observe(
-            this.#window.document.getElementById("messageHeader"),
-            { attributes: true });
+        this.#domMutationObserver?.observe(header, { attributes: true });
+    }
+
+    /**
+     * Apply the configured height to the box (only used if shown as own row below the headers)
+     */
+    #applyHeight() {
+        const box = this.#window.document.getElementById("ThreadVisHeaderBox");
+        if (!box) {
+            return;
+        }
+        // remove a height set by dragging the resize handle, the preference is the source of truth
+        box.style.height = "";
+        box.style.setProperty("--threadvis-height", `${Preferences.get(Preferences.VIS_HEIGHT)}px`);
+    }
+
+    /**
+     * Redraw the visualisation if the size of the box changes.
+     * If the user resized the box via its resize handle, remember the new height.
+     */
+    #observeResize() {
+        const box = this.#window.document.getElementById("ThreadVisHeaderBox");
+        if (!box || !this.#window.ResizeObserver) {
+            return;
+        }
+        this.#resizeObserver = new this.#window.ResizeObserver(() => {
+            const rect = box.getBoundingClientRect();
+            // ignore if hidden or no real change (e.g. sub-pixel layout jitter)
+            if (rect.width === 0 || rect.height === 0
+                || (Math.abs(rect.width - this.#lastBoxSize.width) < 2
+                    && Math.abs(rect.height - this.#lastBoxSize.height) < 2)) {
+                return;
+            }
+            const initial = this.#lastBoxSize.width === 0;
+            this.#lastBoxSize = { width: rect.width, height: rect.height };
+            if (initial) {
+                return;
+            }
+            this.#window.clearTimeout(this.#resizeTimeout);
+            this.#resizeTimeout = this.#window.setTimeout(() => {
+                // height set via the resize handle (inline style) -> store as new preference
+                if (box.style.height) {
+                    const height = Math.round(parseFloat(box.style.height));
+                    if (height > 0 && height !== Preferences.get(Preferences.VIS_HEIGHT)) {
+                        Preferences.set(Preferences.VIS_HEIGHT, height);
+                    }
+                }
+                if (this.#currentThread) {
+                    this.#visualisation.visualise();
+                }
+            }, 250);
+        });
+        this.#resizeObserver.observe(box);
     }
 
     /**
@@ -835,5 +926,7 @@ export class ThreadVis {
     shutdown() {
         this.#window.gMessageListeners = this.#window.gMessageListeners.filter((item) => item !== this);
         this.#domMutationObserver.disconnect();
+        this.#resizeObserver?.disconnect();
+        this.#window.clearTimeout(this.#resizeTimeout);
     }
 }

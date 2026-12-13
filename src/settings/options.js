@@ -58,6 +58,8 @@ const init = async () => {
         { key: PreferenceKeys.VIS_SPACING, type: "integer"},
         { key: PreferenceKeys.TIMELINE_FONTSIZE, type: "integer"},
         { key: PreferenceKeys.VIS_ZOOM, type: "string"},
+        { key: PreferenceKeys.VIS_POSITION, type: "string"},
+        { key: PreferenceKeys.VIS_HEIGHT, type: "integer"},
         { key: PreferenceKeys.VIS_HIGHLIGHT, type: "bool"},
         { key: PreferenceKeys.VIS_OPACITY, type: "string"},
         { key: PreferenceKeys.VIS_COLOUR, type: "string"},

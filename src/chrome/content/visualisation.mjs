@@ -238,9 +238,18 @@ export class Visualisation {
         for (const folder of folders) {
             const pill = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
             pill.classList.add("folder-pill");
-            pill.textContent = nameCount.get(folder.name) > 1 && folder.account
-                ? `${folder.account}: ${folder.name}`
-                : folder.name;
+            // folder name first, so it stays readable if the pill is cut off.
+            // the account is added as a dimmed suffix only if needed to tell folders apart
+            const nameSpan = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+            nameSpan.classList.add("folder-pill-name");
+            nameSpan.textContent = folder.name;
+            pill.appendChild(nameSpan);
+            if (nameCount.get(folder.name) > 1 && folder.account) {
+                const accountSpan = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+                accountSpan.classList.add("folder-pill-account");
+                accountSpan.textContent = folder.account;
+                pill.appendChild(accountSpan);
+            }
             pill.title = folder.account ? `${folder.account} \u2013 ${folder.name}` : folder.name;
             if (folder.uri === currentFolderUri) {
                 pill.classList.add("current");

@@ -55,6 +55,21 @@
     "options.statusbar.description": {
         "message": "For this setting to take effect, please disable and re-enable the add-on."
     },
+    "options.visualisation.position.caption": {
+        "message": "Position in message header"
+    },
+    "options.visualisation.position.below": {
+        "message": "Own row below the header lines (full width)"
+    },
+    "options.visualisation.position.right": {
+        "message": "Right of the header lines"
+    },
+    "options.visualisation.height.caption": {
+        "message": "Height in pixels (own row)"
+    },
+    "options.visualisation.height.description": {
+        "message": "You can also drag the handle at the bottom right of the visualisation to change the height."
+    },
     "options.visualisation.zoom.caption": {
         "message": "Default Size"
     },

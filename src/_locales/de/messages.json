@@ -55,6 +55,21 @@
     "options.statusbar.description": {
         "message": "Um diese Einstellung anzuwenden, bitte das Add-on deaktivieren und wieder aktivieren."
     },
+    "options.visualisation.position.caption": {
+        "message": "Position im Nachrichtenkopf"
+    },
+    "options.visualisation.position.below": {
+        "message": "Eigene Zeile unter den Kopfzeilen (volle Breite)"
+    },
+    "options.visualisation.position.right": {
+        "message": "Rechts neben den Kopfzeilen"
+    },
+    "options.visualisation.height.caption": {
+        "message": "Höhe in Pixel (eigene Zeile)"
+    },
+    "options.visualisation.height.description": {
+        "message": "Die Höhe lässt sich auch direkt mit dem Griff unten rechts an der Visualisierung ziehen."
+    },
     "options.visualisation.zoom.caption": {
         "message": "Standard-Größe"
     },
