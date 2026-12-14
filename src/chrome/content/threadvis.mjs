@@ -32,6 +32,7 @@ const { MailUtils } = ChromeUtils.importESModule("resource:///modules/MailUtils.
 const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
 
 import { Preferences } from "./utils/preferences.mjs";
+import { Session } from "./utils/session.mjs";
 import { Strings } from "./utils/strings.mjs";
 import { Threader } from "./utils/threader.mjs";
 import { Visualisation } from "./visualisation.mjs";
@@ -100,6 +101,11 @@ export class ThreadVis {
      * Position currently in use ("right" or "below")
      */
     #currentPosition;
+
+    /**
+     * Listener for the session-wide hide/show switch
+     */
+    #sessionListener;
 
     /**
      * Last size the visualisation box had, used to ignore resize notifications without real change
@@ -207,6 +213,22 @@ export class ThreadVis {
                 (value) => this.#applyHeight());
 
             this.#observeResize();
+
+            // global switch (status bar menu): hide/show in all windows until restart
+            this.#sessionListener = (hidden) => {
+                if (hidden) {
+                    this.#visualisation.clearStack();
+                    this.#deleteBox();
+                } else {
+                    this.#createBox();
+                    this.#visualisation.changed = true;
+                    this.onEndHeaders();
+                }
+            };
+            Session.addListener(this.#sessionListener);
+            if (Session.hidden) {
+                this.#deleteBox();
+            }
 
             if (!this.#isEnabledGloda) {
                 this.#deleteBox();
@@ -644,6 +666,11 @@ export class ThreadVis {
      * @param {Boolean} force - True to force display of message
      */
     #setSelectedMessage(message, force) {
+        if (Session.hidden && !this.isPopupVisualisation) {
+            this.#deleteBox();
+            this.#currentThread = undefined;
+            return;
+        }
         if (!this.#isEnabledGloda) {
             this.#visualisation.disabled = true;
             this.#visualisation.displayDisabled();
@@ -1103,6 +1130,9 @@ export class ThreadVis {
         this.#domMutationObserver.disconnect();
         this.#resizeObserver?.disconnect();
         this.#headerResizeObserver?.disconnect();
+        if (this.#sessionListener) {
+            Session.removeListener(this.#sessionListener);
+        }
         this.#window.clearTimeout(this.#resizeTimeout);
         this.#window.clearTimeout(this.#positionTimeout);
     }

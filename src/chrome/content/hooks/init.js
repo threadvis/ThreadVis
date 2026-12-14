@@ -30,6 +30,7 @@
 
 const { Preferences } = ChromeUtils.importESModule("chrome://threadvis/content/utils/preferences.mjs");
 const { ThreadVis } = ChromeUtils.importESModule("chrome://threadvis/content/threadvis.mjs");
+const { Session } = ChromeUtils.importESModule("chrome://threadvis/content/utils/session.mjs");
 
 const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
 
@@ -67,6 +68,19 @@ var onLoad = async (isAddonActivation) => {
         injectStatusbar();
         document.getElementById("ThreadVisOpenOptionsDialog")
             .addEventListener("command", () => WL.messenger.runtime.openOptionsPage());
+        // global switch: hide/show ThreadVis in all windows until restart
+        const updateGlobalSwitch = () => {
+            document.getElementById("ThreadVisStatusMenuHideGlobal")
+                .setAttribute("checked", Session.hidden ? "true" : "false");
+            document.getElementById("ThreadVisStatusBarPanel").classList.toggle("disabled", Session.hidden);
+        };
+        document.getElementById("ThreadVisStatusMenuHideGlobal")
+            .addEventListener("command", () => {
+                Session.setHidden(!Session.hidden);
+                updateGlobalSwitch();
+            });
+        document.getElementById("ThreadVisStatusPopUp")
+            .addEventListener("popupshowing", updateGlobalSwitch);
         return;
     }
 
@@ -190,6 +204,12 @@ const injectStatusbar = () => {
                 <menupopup id="ThreadVisStatusPopUp">
                     <menuitem label="&extension.name; &extension.version;"
                               disabled="true" />
+
+                    <menuitem id="ThreadVisStatusMenuHideGlobal"
+                              type="checkbox"
+                              label="&statusbar.hideGlobal;" />
+
+                    <menuseparator />
 
                     <menuitem disabled="true"
                               label="&statusbar.enableAccount;" />

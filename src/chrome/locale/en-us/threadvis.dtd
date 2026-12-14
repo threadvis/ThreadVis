@@ -45,6 +45,7 @@
 <!ENTITY statusbar.enable           "Enabled">
 <!ENTITY statusbar.disable          "Disabled">
 <!ENTITY statusbar.enableAccount    "For current account">
+<!ENTITY statusbar.hideGlobal         "Hide everywhere (until restart)">
 <!ENTITY statusbar.enableFolder     "For current folder">
 <!ENTITY extension.name             "ThreadVis">
 <!ENTITY extension.version          "[[version]]">
