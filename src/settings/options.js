@@ -58,6 +58,12 @@ const init = async () => {
         { key: PreferenceKeys.VIS_SPACING, type: "integer"},
         { key: PreferenceKeys.TIMELINE_FONTSIZE, type: "integer"},
         { key: PreferenceKeys.VIS_ZOOM, type: "string"},
+        { key: PreferenceKeys.VIS_POSITION, type: "string"},
+        { key: PreferenceKeys.VIS_HEIGHT, type: "integer"},
+        { key: PreferenceKeys.VIS_AUTO_WIDTH, type: "integer"},
+        { key: PreferenceKeys.VIS_ARC_COLOUR, type: "string"},
+        { key: PreferenceKeys.VIS_SIBLING_GAP, type: "integer"},
+        { key: PreferenceKeys.VIS_LANES, type: "bool"},
         { key: PreferenceKeys.VIS_HIGHLIGHT, type: "bool"},
         { key: PreferenceKeys.VIS_OPACITY, type: "string"},
         { key: PreferenceKeys.VIS_COLOUR, type: "string"},
@@ -105,6 +111,9 @@ const init = async () => {
 
     // build account list
     await buildAccountList();
+
+    // replace the plain hex colour text fields by colour pickers
+    buildColourEditors();
 };
 
 /**
@@ -305,3 +314,122 @@ const localize = () => {
     await init();
     localize();
 })();
+
+/**
+ * Convert a CSS colour (hex, name or system colour) to #rrggbb for <input type="color">
+ *
+ * @param {String} colour - The CSS colour
+ * @return {String} - The colour as #rrggbb
+ */
+const toHex = (colour) => {
+    if (/^#[0-9a-f]{6}$/i.test(colour)) {
+        return colour.toLowerCase();
+    }
+    if (/^#[0-9a-f]{3}$/i.test(colour)) {
+        return "#" + colour.substring(1).split("").map((c) => c + c).join("").toLowerCase();
+    }
+    // let the browser resolve names and system colours
+    const probe = document.createElement("span");
+    probe.style.color = colour;
+    document.body.appendChild(probe);
+    const rgb = getComputedStyle(probe).color.match(/\d+/g) ?? ["0", "0", "0"];
+    probe.remove();
+    return "#" + rgb.slice(0, 3).map((v) => Number(v).toString(16).padStart(2, "0")).join("");
+};
+
+/**
+ * Store a new value in the (hidden) text field and save the preference via its change listener
+ *
+ * @param {HTMLInputElement} source - The text field bound to the preference
+ * @param {String} value - The new value
+ */
+const setSource = (source, value) => {
+    source.value = value;
+    source.dispatchEvent(new Event("change"));
+};
+
+/**
+ * Create a colour picker
+ *
+ * @param {String} value - The initial colour
+ * @param {Function} onChange - Called with the new #rrggbb value
+ * @return {HTMLInputElement} - The picker
+ */
+const createPicker = (value, onChange) => {
+    const picker = document.createElement("input");
+    picker.type = "color";
+    picker.value = toHex(value);
+    picker.addEventListener("change", () => onChange(picker.value));
+    return picker;
+};
+
+/**
+ * Build colour pickers for all colour preferences.
+ * The original text fields stay the source of truth (they are bound to the preferences), but are hidden.
+ */
+const buildColourEditors = () => {
+    document.querySelectorAll("input.colour-source").forEach((source) => {
+        const kind = source.dataset.colourEditor;
+        const editor = document.createElement("div");
+        editor.classList.add("colour-editor");
+        source.hidden = true;
+        source.after(editor);
+
+        if (kind === "single") {
+            editor.appendChild(createPicker(source.value, (value) => setSource(source, value)));
+        } else if (kind === "current") {
+            // the current message can either use the system selection colour (follows light/dark theme) or a fixed one
+            const id = "colour-system-" + source.name;
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.id = id;
+            checkbox.checked = !source.value.startsWith("#");
+            const label = document.createElement("label");
+            label.setAttribute("for", id);
+            label.textContent = messenger.i18n.getMessage("options.visualisation.colour.systemcolour");
+            const picker = createPicker(checkbox.checked ? "#000000" : source.value,
+                (value) => setSource(source, value));
+            picker.disabled = checkbox.checked;
+            checkbox.addEventListener("change", () => {
+                picker.disabled = checkbox.checked;
+                setSource(source, checkbox.checked ? "SelectedItem" : picker.value);
+            });
+            editor.append(picker, checkbox, label);
+        } else if (kind === "list") {
+            const render = () => {
+                editor.replaceChildren();
+                const colours = source.value.split(",").map((c) => c.trim()).filter((c) => c !== "");
+                const save = () => setSource(source, colours.join(","));
+                colours.forEach((colour, index) => {
+                    const item = document.createElement("span");
+                    item.classList.add("colour-item");
+                    item.appendChild(createPicker(colour, (value) => {
+                        colours[index] = value;
+                        save();
+                    }));
+                    const remove = document.createElement("button");
+                    remove.textContent = "\u00d7";
+                    remove.title = messenger.i18n.getMessage("options.visualisation.colour.remove");
+                    remove.disabled = colours.length <= 1;
+                    remove.addEventListener("click", () => {
+                        colours.splice(index, 1);
+                        save();
+                        render();
+                    });
+                    item.appendChild(remove);
+                    editor.appendChild(item);
+                });
+                const add = document.createElement("button");
+                add.textContent = "+";
+                add.title = messenger.i18n.getMessage("options.visualisation.colour.add");
+                add.addEventListener("click", () => {
+                    colours.push("#808080");
+                    save();
+                    render();
+                });
+                editor.appendChild(add);
+            };
+            render();
+        }
+    });
+};

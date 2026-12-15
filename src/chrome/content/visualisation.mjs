@@ -28,13 +28,14 @@
  * JavaScript file to visualise message relationships (threads).
  **********************************************************************************************************************/
 
-import { ArcVisualisation } from "./arcvisualisation.mjs";
+import { ArcVisualisation, ElbowVisualisation } from "./arcvisualisation.mjs";
 import { ContainerVisualisation } from "./containervisualisation.mjs";
 import { Preferences } from "./utils/preferences.mjs";
 import { Scrollbar } from "./scrollbar.mjs";
 import { Strings } from "./utils/strings.mjs";
 import { Timeline } from "./timeline.mjs";
 import { extractEmailAddress } from "./utils/emailparser.mjs";
+import { formatTimeDifference } from "./utils/date.mjs";
 
 export class Visualisation {
 
@@ -111,6 +112,11 @@ export class Visualisation {
     #outerBox;
 
     /**
+     * Button to reset the zoom level
+     */
+    #zoomResetButton;
+
+    /**
      * XUL inner box
      */
     #box;
@@ -177,7 +183,33 @@ export class Visualisation {
         this.#document.addEventListener("mousemove", (event) => this.#onMouseMove(event), false);
         this.#box.addEventListener("mousedown", (event) => this.#onMouseDown(event), false);
         this.#document.addEventListener("mouseup", (event) => this.#onMouseUp(event), false);
-        this.#box.addEventListener("DOMMouseScroll", (event) => this.#onScroll(event), false);
+        this.#box.addEventListener("wheel", (event) => this.#onScroll(event), { passive: false });
+
+        // button to reset the zoom level, only visible if zoomed
+        this.#zoomResetButton = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "button");
+        this.#zoomResetButton.id = "ThreadVisZoomReset";
+        this.#zoomResetButton.hidden = true;
+        this.#zoomResetButton.title = Strings.getString("visualisation.zoomreset");
+        this.#zoomResetButton.addEventListener("mousedown", (event) => event.stopPropagation(), true);
+        this.#zoomResetButton.addEventListener("click", (event) => {
+            event.stopPropagation();
+            this.#zoomReset();
+            this.#resetStack();
+            this.visualise();
+        });
+        this.#outerBox.appendChild(this.#zoomResetButton);
+    }
+
+    /**
+     * Show the zoom reset button with the current zoom level if zoomed, hide it otherwise
+     */
+    #updateZoomButton() {
+        if (!this.#zoomResetButton) {
+            return;
+        }
+        const percent = Math.round(this.#zoom * 100);
+        this.#zoomResetButton.hidden = percent === 100;
+        this.#zoomResetButton.textContent = `${percent} % \u21ba`;
     }
 
     /**
@@ -238,16 +270,183 @@ export class Visualisation {
         for (const folder of folders) {
             const pill = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
             pill.classList.add("folder-pill");
-            pill.textContent = nameCount.get(folder.name) > 1 && folder.account
-                ? `${folder.account}: ${folder.name}`
-                : folder.name;
-            pill.title = folder.account ? `${folder.account} \u2013 ${folder.name}` : folder.name;
+            // folder name first, so it stays readable if the pill is cut off.
+            // the account is added as a dimmed suffix only if needed to tell folders apart
+            const nameSpan = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+            nameSpan.classList.add("folder-pill-name");
+            nameSpan.textContent = folder.name;
+            pill.appendChild(nameSpan);
+            if (nameCount.get(folder.name) > 1 && folder.account) {
+                const accountSpan = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+                accountSpan.classList.add("folder-pill-account");
+                accountSpan.textContent = folder.account;
+                pill.appendChild(accountSpan);
+            }
+            if (folder.count) {
+                const countSpan = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+                countSpan.classList.add("folder-pill-count");
+                countSpan.textContent = folder.count;
+                pill.appendChild(countSpan);
+            }
+            pill.title = (folder.account ? `${folder.account} \u2013 ${folder.name}` : folder.name)
+                + (folder.count ? ` (${folder.count})` : "");
             if (folder.uri === currentFolderUri) {
                 pill.classList.add("current");
             }
             fragment.appendChild(pill);
         }
         this.#pillsContainer.appendChild(fragment);
+    }
+
+    /**
+     * Highlight the reply path of a message: all its ancestors and descendants, dim everything else.
+     *
+     * @param {Container} container - The (raw) container that is hovered, null to remove the highlight
+     */
+    highlightRelated(container) {
+        if (!this.#stack) {
+            return;
+        }
+        if (!container) {
+            this.#stack.classList.remove("tv-hovering");
+            return;
+        }
+        const related = new Set([container.id]);
+        for (let parent = container.parent; parent; parent = parent.parent) {
+            related.add(parent.id);
+        }
+        for (const child of container.children) {
+            related.add(child.id);
+        }
+        for (const [id, vis] of Object.entries(this.#containerVisualisations ?? {})) {
+            vis.setRelated(related.has(id));
+        }
+        // an arc is stored under the id of the child, it belongs to the path if both ends do
+        for (const [id, vis] of Object.entries(this.#arcVisualisations ?? {})) {
+            vis.setRelated(related.has(id));
+        }
+        this.#stack.classList.add("tv-hovering");
+    }
+
+    /**
+     * Colours used to tell branches of a thread apart
+     */
+    static #BRANCH_COLOURS = ["#3cb4ff", "#ffb000", "#e6194b", "#a05eff", "#00c08b", "#ff6ec7", "#9a6324", "#808000"];
+
+    /**
+     * Assign a colour to every container that is part of a branch.
+     * A branch starts at every message whose parent has more than one reply. Everything above the first split
+     * (the common trunk) gets no branch colour. Nested splits start new branches with their own colour.
+     *
+     * @param {Array<PositionedContainer>} containers - All positioned containers of the thread
+     * @return {Map<String, String>} - Container id -> colour
+     */
+    static #getBranchColours(containers) {
+        // count direct replies per container
+        const replyCount = new Map();
+        for (const container of containers) {
+            const parent = container.container.parent;
+            if (parent) {
+                replyCount.set(parent.id, (replyCount.get(parent.id) ?? 0) + 1);
+            }
+        }
+        const colours = new Map();
+        const branchColour = new Map();
+        let next = 0;
+        // containers are sorted by date, so parents are handled before their replies
+        const sorted = [...containers].sort((a, b) => a.x - b.x);
+        for (const container of sorted) {
+            const parent = container.container.parent;
+            if (!parent) {
+                continue;
+            }
+            if ((replyCount.get(parent.id) ?? 0) > 1) {
+                // start of a new branch
+                const colour = Visualisation.#BRANCH_COLOURS[next % Visualisation.#BRANCH_COLOURS.length];
+                next++;
+                branchColour.set(container.id, colour);
+            } else if (branchColour.has(parent.id)) {
+                // continuation of the parent's branch
+                branchColour.set(container.id, branchColour.get(parent.id));
+            }
+            if (branchColour.has(container.id)) {
+                colours.set(container.id, branchColour.get(container.id));
+            }
+        }
+        return colours;
+    }
+
+    /**
+     * Assign a lane (row) to every container for the view "branches below each other".
+     * The first reply to a message continues on the lane of the message, every further reply starts a new lane.
+     *
+     * @param {Array<PositionedContainer>} containers - All positioned containers of the thread
+     * @return {Map<String, Number>} - Container id -> lane index (0 = top)
+     */
+    static #getLanes(containers) {
+        const lanes = new Map();
+        const continued = new Set();
+        let next = 1;
+        const sorted = [...containers].sort((a, b) => a.x - b.x);
+        for (const container of sorted) {
+            const parent = container.container.parent;
+            if (!parent || !lanes.has(parent.id)) {
+                lanes.set(container.id, lanes.size === 0 ? 0 : (parent ? next++ : 0));
+                continue;
+            }
+            if (!continued.has(parent.id)) {
+                continued.add(parent.id);
+                lanes.set(container.id, lanes.get(parent.id));
+            } else {
+                lanes.set(container.id, next++);
+            }
+        }
+        return lanes;
+    }
+
+    /**
+     * Mark messages that wait for an answer from the user:
+     * the last message of a branch (no replies) that was not sent by the user and not replied to,
+     * in a thread in which the user took part.
+     * Also show a hint in the info row with the age of the oldest waiting message.
+     *
+     * @param {Array<PositionedContainer>} containers - All positioned containers of the thread
+     */
+    #markWaiting(containers) {
+        const participated = containers.some((container) => container.message && container.isSent);
+        let oldest = null;
+        for (const container of containers) {
+            const raw = container.container;
+            let waiting = false;
+            if (participated && container.message && !container.isSent) {
+                const hasReply = raw.children.some((child) => child.message);
+                const hdr = container.message.msgDbHdr;
+                const replied = hdr ? Boolean(hdr.flags & Ci.nsMsgMessageFlags.Replied) : false;
+                waiting = !hasReply && !replied;
+            }
+            this.#containerVisualisations[container.id]?.setWaiting(waiting);
+            if (waiting && (!oldest || container.message.date < oldest)) {
+                oldest = container.message.date;
+            }
+        }
+
+        if (!this.#pillsContainer) {
+            return;
+        }
+        let badge = this.#document.getElementById("ThreadVisWaiting");
+        if (!oldest) {
+            badge?.remove();
+            return;
+        }
+        if (!badge) {
+            badge = this.#document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+            badge.id = "ThreadVisWaiting";
+        }
+        // keep the badge as last element of the row
+        this.#pillsContainer.appendChild(badge);
+        badge.textContent = Strings.getString("visualisation.waiting")
+            .replace("%S", (formatTimeDifference(Date.now() - oldest.getTime()).toolTip || "")
+                .split(" ").slice(0, 4).join(" "));
     }
 
     /**
@@ -806,19 +1005,40 @@ export class Visualisation {
     }
 
     /**
-     * OnScroll event handler.
-     * If mouse wheel is moved, zoom in and out of visualisation
-     * 
-     * @param {DOMEvent} event - The mouse event that fired
+     * OnScroll (wheel) event handler.
+     * Ctrl + wheel zooms in and out of the visualisation.
+     * The plain wheel pans the visualisation horizontally if it is larger than the viewport,
+     * otherwise the event is left alone so that the message can be scrolled as usual.
+     *
+     * @param {WheelEvent} event - The wheel event that fired
      */
     #onScroll(event) {
-        // event.detail gives number of lines to scroll
-        // positive number means scroll down
-        if (event.detail < 0) {
-            this.#zoomIn();
-        } else {
-            this.#zoomOut();
+        const delta = event.deltaY || event.deltaX;
+        if (!delta) {
+            return;
         }
+        if (event.ctrlKey) {
+            event.preventDefault();
+            // negative delta means wheel up -> zoom in
+            if (delta < 0) {
+                this.#zoomIn();
+            } else {
+                this.#zoomOut();
+            }
+            return;
+        }
+
+        if (!this.#scrollbar?.isShownHorizontal) {
+            return;
+        }
+        event.preventDefault();
+        // convert line/page based deltas to pixels
+        const factor = event.deltaMode === 1 ? 20 : (event.deltaMode === 2 ? this.#box.clientWidth : 1);
+        const currentX = parseFloat(this.#stack.style.left) || 0;
+        const minX = Math.min(this.#box.clientWidth - this.#stack.scrollWidth, 0);
+        const x = Math.max(minX, Math.min(0, currentX - delta * factor));
+        this.moveVisualisationTo({ x });
+        this.#scrollbar.draw();
     }
 
     /**
@@ -930,14 +1150,33 @@ export class Visualisation {
         const height = availableSize.height * this.#zoom;
         const positionedThread = thread.getPositioned(width);
 
-        const thisTopHeight = prefDotSize / 2 + prefArcMinHeight + positionedThread.topHeight * prefArcDifference;
+        // view "branches below each other": every branch gets its own lane
+        const lanesEnabled = Preferences.get(Preferences.VIS_LANES);
+        const lanes = lanesEnabled ? Visualisation.#getLanes(positionedThread.containers) : null;
+        const laneCount = lanes ? Math.max(...lanes.values(), 0) + 1 : 1;
+        // in lane mode, arcs within a lane only connect consecutive messages, so one arc level is enough
+        const laneArcSpace = prefDotSize / 2 + prefArcMinHeight + prefArcDifference;
+        const laneHeight = laneArcSpace + prefDotSize + 4;
+
+        const thisTopHeight = lanes
+            ? laneArcSpace
+            : prefDotSize / 2 + prefArcMinHeight + positionedThread.topHeight * prefArcDifference;
+        const laneTop = (container) => thisTopHeight + (lanes ? (lanes.get(container.id) ?? 0) * laneHeight : 0);
 
         // do final resizing
         if (defaultZoom === "fit") {
             this.#resize = this.#getResize(positionedThread.size, Math.max(positionedThread.topHeight, positionedThread.bottomHeight), width, height);
+            if (lanes) {
+                const needed = laneArcSpace + laneCount * laneHeight;
+                this.#resize = Math.min(this.#resize, height / needed);
+            }
         } else {
             this.#resize = 1 * this.#zoom;
         }
+
+        const branchColours = Preferences.get(Preferences.VIS_ARC_COLOUR) === "branch" && prefColour !== "single"
+            ? Visualisation.#getBranchColours(positionedThread.containers)
+            : new Map();
 
         positionedThread.containers.forEach((container) => {
             let colour = this.#COLOUR_DUMMY;
@@ -968,9 +1207,9 @@ export class Visualisation {
                 // only display black circle to highlight selected message
                 // if we are using more than one colour
                 const circle = prefColour === "single" ? false : true;
-                this.#containerVisualisations[container.id] = this.#drawDot(container, colour, container.x, thisTopHeight, container.selected, circle, opacity);
+                this.#containerVisualisations[container.id] = this.#drawDot(container, colour, container.x, laneTop(container), container.selected, circle, opacity);
             } else {
-                this.#containerVisualisations[container.id].redraw(this.#resize, container.x, thisTopHeight, container.selected, colour, opacity);
+                this.#containerVisualisations[container.id].redraw(this.#resize, container.x, laneTop(container), container.selected, colour, opacity);
             }
 
             // draw arc
@@ -992,13 +1231,33 @@ export class Visualisation {
                     }
                 }
 
-                if (!keepExisting) {
+                // colour arcs by branch, so that parallel branches of a thread can be told apart
+                if (branchColours.has(container.id)) {
+                    colour = branchColours.get(container.id);
+                }
+
+                if (lanes) {
+                    const parentTop = laneTop(container.parent);
+                    const childTop = laneTop(container);
+                    if (!keepExisting) {
+                        this.#arcVisualisations[container.id] = parentTop === childTop
+                            ? this.#drawArc(colour, "top", 1, container.parent.x, container.x, childTop, opacity)
+                            : new ElbowVisualisation(this.#document, this.#stack, this.#resize, colour,
+                                container.parent.x, container.x, parentTop, childTop, opacity);
+                    } else {
+                        this.#arcVisualisations[container.id].redraw(this.#resize, container.parent.x, container.x,
+                            parentTop === childTop ? childTop : parentTop, colour, opacity, childTop);
+                    }
+                } else if (!keepExisting) {
                     this.#arcVisualisations[container.id] = this.#drawArc(colour, position, arcHeight, container.parent.x, container.x, thisTopHeight, opacity);
                 } else {
                     this.#arcVisualisations[container.id].redraw(this.#resize, container.parent.x, container.x, thisTopHeight, colour, opacity);
                 }
             }
         });
+
+        this.#markWaiting(positionedThread.containers);
+        this.#updateZoomButton();
 
         // underline authors if enabled
         this.#colourAuthors(thread.authors);
@@ -1028,12 +1287,21 @@ export class Visualisation {
         // - if visualisation height < available height, try to center as much as possible,
         //   but don't move any arcs outside of viewport, even if centerline is not centered
         // - if visualisation height > available height, center
-        const centerY = availableSize.height / 2;
-        const nowY = thisTopHeight * this.#resize;
-        let deltaY = centerY - nowY;
-        // check if visualisation fits into height, if so, don't move into negative
-        if (this.#stackSize.height <= availableSize.height) {
-            deltaY = Math.max(deltaY, 0);
+        // height of the drawn content: arcs above the centre line, dots, arcs below the centre line
+        const contentHeight = (lanes
+            ? laneArcSpace + laneCount * laneHeight
+            : thisTopHeight + prefDotSize / 2 + prefArcMinHeight + positionedThread.bottomHeight * prefArcDifference)
+            * this.#resize;
+        let deltaY;
+        if (contentHeight <= availableSize.height) {
+            // everything fits: center the whole content block
+            deltaY = (availableSize.height - contentHeight) / 2;
+        } else {
+            // too high: keep the centre line (the messages) in the middle, but never leave empty space
+            // above or below the content
+            const centerY = availableSize.height / 2;
+            const nowY = (lanes ? laneArcSpace : thisTopHeight) * this.#resize;
+            deltaY = Math.min(0, Math.max(availableSize.height - contentHeight, centerY - nowY));
         }
         this.moveVisualisationTo({
             y: deltaY

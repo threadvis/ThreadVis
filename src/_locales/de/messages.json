@@ -55,6 +55,54 @@
     "options.statusbar.description": {
         "message": "Um diese Einstellung anzuwenden, bitte das Add-on deaktivieren und wieder aktivieren."
     },
+    "options.visualisation.position.caption": {
+        "message": "Position im Nachrichtenkopf"
+    },
+    "options.visualisation.position.auto": {
+        "message": "Automatisch: rechts, wenn der Kopf breit genug ist, sonst eigene Zeile"
+    },
+    "options.visualisation.autowidth.caption": {
+        "message": "Ab Kopfbreite (Pixel) rechts anzeigen"
+    },
+    "options.visualisation.position.below": {
+        "message": "Eigene Zeile unter den Kopfzeilen (volle Breite)"
+    },
+    "options.visualisation.position.right": {
+        "message": "Rechts neben den Kopfzeilen"
+    },
+    "options.visualisation.height.caption": {
+        "message": "Höhe in Pixel (eigene Zeile)"
+    },
+    "options.visualisation.height.description": {
+        "message": "Die Höhe lässt sich auch direkt mit dem Griff unten rechts an der Visualisierung ziehen."
+    },
+    "options.visualisation.arccolour.caption": {
+        "message": "Farbe der Bögen"
+    },
+    "options.visualisation.arccolour.branch": {
+        "message": "Nach Zweig (parallele Verläufe unterscheidbar)"
+    },
+    "options.visualisation.arccolour.author": {
+        "message": "Nach Autor der Antwort"
+    },
+    "options.visualisation.colour.systemcolour": {
+        "message": "Systemauswahlfarbe verwenden (passt sich hellem und dunklem Theme an)"
+    },
+    "options.visualisation.colour.remove": {
+        "message": "Farbe entfernen"
+    },
+    "options.visualisation.colour.add": {
+        "message": "Farbe hinzufügen"
+    },
+    "options.visualisation.size.siblinggap": {
+        "message": "Zusätzliche Bogenstufen bei mehreren Antworten auf eine Nachricht"
+    },
+    "options.visualisation.lanes.caption": {
+        "message": "Zweige untereinander anzeigen"
+    },
+    "options.visualisation.lanes.description": {
+        "message": "Jeder Zweig eines Threads bekommt eine eigene Zeile. Übersichtlich bei parallelen Verläufen, braucht bei langen Threads aber viel Höhe. Auch über das Rechtsklickmenü der Visualisierung umschaltbar."
+    },
     "options.visualisation.zoom.caption": {
         "message": "Standard-Größe"
     },

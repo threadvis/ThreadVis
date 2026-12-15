@@ -52,6 +52,7 @@ chrome/content/utils/preferences.mjs
 chrome/content/utils/preferenceskeys.mjs
 chrome/content/utils/references.mjs
 chrome/content/utils/sentmailidentities.mjs
+chrome/content/utils/session.mjs
 chrome/content/utils/strings.mjs
 chrome/content/utils/threader.mjs
 

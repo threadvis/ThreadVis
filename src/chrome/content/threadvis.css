@@ -63,18 +63,39 @@ splitter.mousehidden:hover {
 }
 
 #ThreadVisFolderPills .folder-pill {
+    display: inline-flex;
+    gap: 0.4em;
     padding: 2px 8px;
     border-radius: 10px;
     font-size: 11px;
     margin: 0;
     line-height: 1.2;
-    max-width: 20em;
+    max-width: 30em;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
     /* follow the current (light or dark) theme */
     background: color-mix(in srgb, currentColor 12%, transparent);
     color: inherit;
+}
+
+#ThreadVisFolderPills .folder-pill-name {
+    flex: 0 0 auto;
+}
+
+/* the account name gives way first if space is short */
+#ThreadVisFolderPills .folder-pill-account {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.7;
+    font-weight: normal;
+}
+
+#ThreadVisFolderPills .folder-pill-count {
+    flex: 0 0 auto;
+    font-weight: bold;
+    opacity: 0.8;
 }
 
 #ThreadVisFolderPills .folder-pill.current {
@@ -84,6 +105,7 @@ splitter.mousehidden:hover {
 }
 
 #ThreadVis {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 3px;
     grid-template-rows: minmax(0, 1fr) 3px;
@@ -120,7 +142,8 @@ splitter.mousehidden:hover {
 
 #ThreadVisScrollbarHorizontal {
     height: 2px;
-    background: #333333;
+    /* follow the current (light or dark) theme */
+    background: color-mix(in srgb, currentColor 50%, transparent);
     border-radius: 2px;
     cursor: col-resize;
     position: relative;
@@ -142,7 +165,8 @@ splitter.mousehidden:hover {
 
 #ThreadVisScrollbarVertical {
     width: 2px;
-    background: #333333;
+    /* follow the current (light or dark) theme */
+    background: color-mix(in srgb, currentColor 50%, transparent);
     border-radius: 2px;
     cursor: row-resize;
     position: relative;
@@ -157,17 +181,34 @@ splitter.mousehidden:hover {
     display: flex;
 }
 
-#messageHeader:not([compact]).threadvis {
+/* position "right": visualisation in the right column next to the header rows */
+#messageHeader:not([compact]).threadvis:not(.threadvis-below) {
     grid-template-columns: auto minmax(250px, 1fr);
     column-gap: 2em;
 }
 
-#messageHeader:not([compact]).threadvis > .message-header-row:not([hidden]) {
+#messageHeader:not([compact]).threadvis:not(.threadvis-below) > .message-header-row:not([hidden]) {
     grid-column: 1/2;
 }
 
-#messageHeader:not([compact]).threadvis #headerSenderToolbarContainer {
+#messageHeader:not([compact]).threadvis:not(.threadvis-below) #headerSenderToolbarContainer {
     grid-column: 1/3 !important;
+}
+
+/* height adjustable by dragging, in both positions (in position "right" the spanned header rows grow) */
+#messageHeader:not([compact]).threadvis #ThreadVisHeaderBox {
+    height: var(--threadvis-height, 100px);
+    min-height: 40px;
+    max-height: 600px;
+    resize: vertical;
+    overflow: hidden;
+}
+
+/* position "below": own row under the header rows, full width */
+#messageHeader:not([compact]).threadvis.threadvis-below #ThreadVisHeaderBox {
+    grid-column: 1/-1;
+    border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+    padding-top: 2px;
 }
 
 #ThreadVis .warning {
@@ -176,7 +217,7 @@ splitter.mousehidden:hover {
 }
 
 #ThreadVis .warning.link {
-    color: #0000ff;
+    color: LinkText;
     text-decoration: underline;
     cursor: pointer;
 }
@@ -187,4 +228,48 @@ splitter.mousehidden:hover {
     position: relative;
     z-index: 1;
     height: 0;
+}
+
+/* hover: dim everything that is not on the reply path of the hovered message */
+#ThreadVisStack.tv-hovering > :not(.tv-related) {
+    filter: opacity(0.25);
+}
+
+/* message waiting for an answer from the user */
+#ThreadVisStack .tv-waiting {
+    outline: 2px solid #ff8c00;
+    outline-offset: 2px;
+}
+
+#ThreadVisWaiting {
+    margin-inline-start: auto;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: #ff8c00;
+    border: 1px solid #ff8c00;
+}
+
+/* zoom reset button, top right of the visualisation, only shown if zoomed */
+#ThreadVisZoomReset {
+    position: absolute;
+    top: 2px;
+    right: 8px;
+    z-index: 2;
+    margin: 0;
+    padding: 1px 6px;
+    min-height: 0;
+    font-size: 11px;
+    line-height: 1.2;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+    background: color-mix(in srgb, Canvas 85%, transparent);
+    color: inherit;
+    cursor: pointer;
+}
+
+#ThreadVisZoomReset[hidden] {
+    display: none;
 }

@@ -30,7 +30,7 @@
 
 import { Preferences } from "./utils/preferences.mjs";
 import { Strings } from "./utils/strings.mjs";
-import { formatDate } from "./utils/date.mjs";
+import { formatDate, formatTimeDifference } from "./utils/date.mjs";
 
 export class ContainerVisualisation {
 
@@ -240,7 +240,8 @@ export class ContainerVisualisation {
             date.appendChild(dateText);
             dateLabel.setAttribute("value", Strings.getString("tooltip.date"));
             dateLabel.style.fontWeight = "bold";
-            dateText.setAttribute("value", formatDate(this.#container.message.date));
+            dateText.setAttribute("value", formatDate(this.#container.message.date)
+                + " \u00b7 " + ContainerVisualisation.#relativeTime(this.#container.message.date));
 
             const subjectLabel = this.#document.createXULElement("label");
             const subjectText = this.#document.createXULElement("label");
@@ -264,11 +265,15 @@ export class ContainerVisualisation {
                 : folderInfo.name);
 
             const body = this.#document.createXULElement("description");
-            const bodyText = this.#document.createTextNode(this.#container.message.body);
+            const bodyText = this.#document.createTextNode(ContainerVisualisation.#previewText(this.#container.message.body));
             body.appendChild(bodyText);
+            body.style.maxWidth = "40em";
 
             this.#tooltip.appendChild(author);
             this.#tooltip.appendChild(date);
+            for (const row of this.#getExtraToolTipRows()) {
+                this.#tooltip.appendChild(row);
+            }
             this.#tooltip.appendChild(subject);
             this.#tooltip.appendChild(folder);
             this.#tooltip.appendChild(this.#document.createXULElement("separator"));
@@ -283,6 +288,120 @@ export class ContainerVisualisation {
             this.#tooltip.appendChild(desc2);
         }
         this.#tooltip.rendered = true;
+    }
+
+    /**
+     * Create a label row for the tooltip
+     *
+     * @param {String} labelKey - String key of the label
+     * @param {String} value - The value
+     * @return {XULElement} - The row
+     */
+    #toolTipRow(labelKey, value) {
+        const label = this.#document.createXULElement("label");
+        const text = this.#document.createXULElement("label");
+        const row = this.#document.createXULElement("hbox");
+        label.setAttribute("value", Strings.getString(labelKey));
+        label.style.fontWeight = "bold";
+        text.setAttribute("value", value);
+        row.appendChild(label);
+        row.appendChild(text);
+        return row;
+    }
+
+    /**
+     * Additional tooltip rows: reply-to, number of replies, status flags
+     *
+     * @return {Array<XULElement>} - The rows
+     */
+    #getExtraToolTipRows() {
+        const rows = [];
+        const container = this.#container.container;
+        const message = this.#container.message;
+
+        // find the nearest ancestor that is a real message
+        let parent = container.parent;
+        while (parent && !parent.message) {
+            parent = parent.parent;
+        }
+        if (parent?.message) {
+            const gap = formatTimeDifference(message.date - parent.message.date).toolTip;
+            rows.push(this.#toolTipRow("tooltip.replyto",
+                `${parent.message.from} (${formatDate(parent.message.date)})` + (gap ? ` \u00b7 +${gap}` : "")));
+        }
+
+        const replies = container.children.filter((child) => child.message
+            && (() => {
+                // direct reply: nearest real-message ancestor is this container
+                let p = child.parent;
+                while (p && !p.message) {
+                    p = p.parent;
+                }
+                return p === container;
+            })()).length;
+        if (replies > 0) {
+            rows.push(this.#toolTipRow("tooltip.replies", `${replies}`));
+        }
+
+        const hdr = message.msgDbHdr;
+        if (hdr) {
+            const status = [];
+            if (!hdr.isRead) {
+                status.push(Strings.getString("tooltip.status.unread"));
+            }
+            if (hdr.flags & Ci.nsMsgMessageFlags.Replied) {
+                status.push(Strings.getString("tooltip.status.replied"));
+            }
+            if (hdr.isFlagged) {
+                status.push(Strings.getString("tooltip.status.flagged"));
+            }
+            if (hdr.flags & Ci.nsMsgMessageFlags.Attachment) {
+                status.push(Strings.getString("tooltip.status.attachment"));
+            }
+            if (status.length > 0) {
+                rows.push(this.#toolTipRow("tooltip.status", status.join(", ")));
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * Shorten the body for the preview: drop quoted lines and empty lines, limit length
+     *
+     * @param {String} body - The indexed body text
+     * @return {String} - The preview text
+     */
+    static #previewText(body) {
+        if (!body) {
+            return "";
+        }
+        const lines = body.split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter((line) => line !== "" && !line.startsWith(">"));
+        let text = lines.join(" ");
+        if (text.length > 400) {
+            text = text.substring(0, 400).replace(/\s+\S*$/, "") + " \u2026";
+        }
+        return text;
+    }
+
+    /**
+     * Format a date relative to now, e.g. "vor 3 Tagen"
+     *
+     * @param {Date} date - The date
+     * @return {String} - The relative time
+     */
+    static #relativeTime(date) {
+        const formatter = new Intl.RelativeTimeFormat(Services.locale.appLocaleAsBCP47, { numeric: "auto" });
+        const seconds = (date.getTime() - Date.now()) / 1000;
+        const units = [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400],
+            ["hour", 3600], ["minute", 60]];
+        for (const [unit, size] of units) {
+            if (Math.abs(seconds) >= size) {
+                return formatter.format(Math.round(seconds / size), unit);
+            }
+        }
+        return formatter.format(0, "minute");
     }
 
     /**
@@ -315,6 +434,12 @@ export class ContainerVisualisation {
 
         this.#stack.appendChild(this.#click);
         this.#click.addEventListener("click", (event) => this.#onMouseClick(event), true);
+        this.#click.addEventListener("contextmenu", (event) => this.#onContextMenu(event), true);
+        // highlight the reply path (ancestors and descendants) of the hovered message
+        this.#click.addEventListener("mouseenter",
+            () => this.#threadvis.visualisation?.highlightRelated(this.#container.container));
+        this.#click.addEventListener("mouseleave",
+            () => this.#threadvis.visualisation?.highlightRelated(null));
 
         // prevent mousedown event from bubbling to box object
         // prevent dragging of visualisation by clicking on message
@@ -365,6 +490,41 @@ export class ContainerVisualisation {
                 elem.callback(this.#container.message);
             }
         }
+    }
+
+    /**
+     * Mark this message as related to the hovered message (or not)
+     *
+     * @param {Boolean} related - True if related
+     */
+    setRelated(related) {
+        for (const elem of [this.#dot, this.#circle, this.#click]) {
+            elem?.classList.toggle("tv-related", related);
+        }
+    }
+
+    /**
+     * Mark this message as waiting for an answer from the user
+     *
+     * @param {Boolean} waiting - True if waiting
+     */
+    setWaiting(waiting) {
+        this.#dot?.classList.toggle("tv-waiting", waiting);
+    }
+
+    /**
+     * Context menu event handler: show the message context menu instead of the general one
+     *
+     * @param {MouseEvent} event - The contextmenu event
+     */
+    #onContextMenu(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        let elem = this.#threadvis;
+        if (elem.isPopupVisualisation) {
+            elem = this.#threadvis.window.opener.ThreadVis;
+        }
+        elem.openMessageContextMenu(this.#container.message, event, this.#threadvis.window);
     }
 
     /**

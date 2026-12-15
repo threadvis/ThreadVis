@@ -29,8 +29,10 @@
  **********************************************************************************************************************/
 
 const { MailUtils } = ChromeUtils.importESModule("resource:///modules/MailUtils.sys.mjs");
+const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
 
 import { Preferences } from "./utils/preferences.mjs";
+import { Session } from "./utils/session.mjs";
 import { Strings } from "./utils/strings.mjs";
 import { Threader } from "./utils/threader.mjs";
 import { Visualisation } from "./visualisation.mjs";
@@ -73,6 +75,42 @@ export class ThreadVis {
      * A MutationObserver connected to our box
      */
     #domMutationObserver;
+
+    /**
+     * A ResizeObserver to redraw the visualisation if its size changes
+     * (e.g. resized message pane or the user dragged the height of the box)
+     */
+    #resizeObserver;
+
+    /**
+     * Timeout to delay redraw and storing the height after a resize
+     */
+    #resizeTimeout;
+
+    /**
+     * ResizeObserver on the message header, to switch the position in "auto" mode
+     */
+    #headerResizeObserver;
+
+    /**
+     * Timeout to delay switching the position
+     */
+    #positionTimeout;
+
+    /**
+     * Position currently in use ("right" or "below")
+     */
+    #currentPosition;
+
+    /**
+     * Listener for the session-wide hide/show switch
+     */
+    #sessionListener;
+
+    /**
+     * Last size the visualisation box had, used to ignore resize notifications without real change
+     */
+    #lastBoxSize = { width: 0, height: 0 };
 
     /**
      * Create a new ThreadVis instance
@@ -155,6 +193,42 @@ export class ThreadVis {
                 (value) => this.#preferenceChanged());
             Preferences.callback(Preferences.GLODA_ENABLED,
                 (value) => this.#preferenceChanged());
+            Preferences.callback(Preferences.VIS_POSITION,
+                (value) => {
+                    this.#positionBox();
+                    this.#preferenceChanged();
+                });
+            Preferences.callback(Preferences.VIS_LANES,
+                (value) => this.#preferenceChanged());
+            Preferences.callback(Preferences.VIS_SIBLING_GAP,
+                (value) => this.#preferenceChanged());
+            Preferences.callback(Preferences.VIS_ARC_COLOUR,
+                (value) => this.#preferenceChanged());
+            Preferences.callback(Preferences.VIS_AUTO_WIDTH,
+                (value) => {
+                    this.#positionBox();
+                    this.#preferenceChanged();
+                });
+            Preferences.callback(Preferences.VIS_HEIGHT,
+                (value) => this.#applyHeight());
+
+            this.#observeResize();
+
+            // global switch (status bar menu): hide/show in all windows until restart
+            this.#sessionListener = (hidden) => {
+                if (hidden) {
+                    this.#visualisation.clearStack();
+                    this.#deleteBox();
+                } else {
+                    this.#createBox();
+                    this.#visualisation.changed = true;
+                    this.onEndHeaders();
+                }
+            };
+            Session.addListener(this.#sessionListener);
+            if (Session.hidden) {
+                this.#deleteBox();
+            }
 
             if (!this.#isEnabledGloda) {
                 this.#deleteBox();
@@ -340,22 +414,121 @@ export class ThreadVis {
     }
 
     /**
-     * Position box in header, right column, from line 2 till the end
+     * Position box in header.
+     * Either as own row below all header rows, spanning the full width ("below", default),
+     * or in the right column, from line 2 till the end ("right").
      */
     #positionBox() {
         // disconnect observer to avoid creating a feedback loop
         this.#domMutationObserver?.disconnect();
+        const header = this.#window.document.getElementById("messageHeader");
+        const box = this.#window.document.getElementById("ThreadVisHeaderBox");
+        if (!header || !box) {
+            return;
+        }
         // get number of visible grid rows
-        const rowCount = this.#window.document.getElementById("messageHeader")
-            .querySelectorAll(".message-header-row:not([hidden])").length;
-        // ThreadVis goes from line 3 till the end
-        this.#window.document.getElementById("ThreadVisHeaderBox").style.gridRowEnd = rowCount + 1;
-        this.#window.document.getElementById("messageHeader")?.classList.add("threadvis");
+        const rowCount = header.querySelectorAll(".message-header-row:not([hidden])").length;
+        this.#currentPosition = this.#effectivePosition(header);
+        if (this.#currentPosition === "right") {
+            // ThreadVis goes from line 2 till the end
+            header.classList.remove("threadvis-below");
+            box.style.gridRowStart = "";
+            box.style.gridRowEnd = rowCount + 1;
+        } else {
+            // ThreadVis gets its own row after the last header row
+            header.classList.add("threadvis-below");
+            box.style.gridRowStart = rowCount + 1;
+            box.style.gridRowEnd = "";
+        }
+        this.#applyHeight();
+        header.classList.add("threadvis");
         // add a mutation observer in case another add-on changes the headers as well (eg Compact Headers)
         // and re-position ourself in case of an attribute change to our dom element
-        this.#domMutationObserver?.observe(
-            this.#window.document.getElementById("messageHeader"),
-            { attributes: true });
+        this.#domMutationObserver?.observe(header, { attributes: true });
+    }
+
+    /**
+     * Get the position to use: the configured one, or for "auto" depending on the width of the header
+     *
+     * @param {Element} header - The message header element
+     * @return {String} - "right" or "below"
+     */
+    #effectivePosition(header) {
+        const position = Preferences.get(Preferences.VIS_POSITION);
+        if (position === "right" || position === "below") {
+            return position;
+        }
+        return header.clientWidth >= Preferences.get(Preferences.VIS_AUTO_WIDTH) ? "right" : "below";
+    }
+
+    /**
+     * Apply the configured height to the box (only used if shown as own row below the headers)
+     */
+    #applyHeight() {
+        const box = this.#window.document.getElementById("ThreadVisHeaderBox");
+        if (!box) {
+            return;
+        }
+        // remove a height set by dragging the resize handle, the preference is the source of truth
+        box.style.height = "";
+        box.style.setProperty("--threadvis-height", `${Preferences.get(Preferences.VIS_HEIGHT)}px`);
+    }
+
+    /**
+     * Redraw the visualisation if the size of the box changes.
+     * If the user resized the box via its resize handle, remember the new height.
+     */
+    #observeResize() {
+        const box = this.#window.document.getElementById("ThreadVisHeaderBox");
+        if (!box || !this.#window.ResizeObserver) {
+            return;
+        }
+        this.#resizeObserver = new this.#window.ResizeObserver(() => {
+            const rect = box.getBoundingClientRect();
+            // ignore if hidden or no real change (e.g. sub-pixel layout jitter)
+            if (rect.width === 0 || rect.height === 0
+                || (Math.abs(rect.width - this.#lastBoxSize.width) < 2
+                    && Math.abs(rect.height - this.#lastBoxSize.height) < 2)) {
+                return;
+            }
+            const initial = this.#lastBoxSize.width === 0;
+            this.#lastBoxSize = { width: rect.width, height: rect.height };
+            if (initial) {
+                return;
+            }
+            this.#window.clearTimeout(this.#resizeTimeout);
+            this.#resizeTimeout = this.#window.setTimeout(() => {
+                // height set via the resize handle (inline style) -> store as new preference
+                if (box.style.height) {
+                    const height = Math.round(parseFloat(box.style.height));
+                    if (height > 0 && height !== Preferences.get(Preferences.VIS_HEIGHT)) {
+                        Preferences.set(Preferences.VIS_HEIGHT, height);
+                    }
+                }
+                if (this.#currentThread) {
+                    this.#visualisation.visualise();
+                }
+            }, 250);
+        });
+        this.#resizeObserver.observe(box);
+
+        // with position "auto", switch between right and below if the header width crosses the threshold
+        const header = this.#window.document.getElementById("messageHeader");
+        if (header) {
+            this.#headerResizeObserver = new this.#window.ResizeObserver(() => {
+                if (header.clientWidth === 0 || this.#effectivePosition(header) === this.#currentPosition) {
+                    return;
+                }
+                this.#window.clearTimeout(this.#positionTimeout);
+                this.#positionTimeout = this.#window.setTimeout(() => {
+                    this.#positionBox();
+                    if (this.#currentThread) {
+                        this.#visualisation.visualise();
+                    }
+                }, 150);
+            });
+            this.#headerResizeObserver.observe(header);
+        }
     }
 
     /**
@@ -493,6 +666,11 @@ export class ThreadVis {
      * @param {Boolean} force - True to force display of message
      */
     #setSelectedMessage(message, force) {
+        if (Session.hidden && !this.isPopupVisualisation) {
+            this.#deleteBox();
+            this.#currentThread = undefined;
+            return;
+        }
         if (!this.#isEnabledGloda) {
             this.#visualisation.disabled = true;
             this.#visualisation.displayDisabled();
@@ -830,10 +1008,132 @@ export class ThreadVis {
     }
 
     /**
+     * Toggle the view "branches below each other"
+     */
+    toggleLanes() {
+        Preferences.set(Preferences.VIS_LANES, !Preferences.get(Preferences.VIS_LANES));
+    }
+
+    /**
+     * Is the view "branches below each other" enabled?
+     *
+     * @return {Boolean}
+     */
+    get lanesEnabled() {
+        return Preferences.get(Preferences.VIS_LANES);
+    }
+
+    /**
+     * Open the context menu for a single message of the visualisation
+     *
+     * @param {ThreadVis.Message} message - The message (undefined for a missing message)
+     * @param {MouseEvent} event - The contextmenu event (used for positioning)
+     * @param {Window} targetWindow - The window the visualisation is drawn in (main or popup window)
+     */
+    openMessageContextMenu(message, event, targetWindow) {
+        const doc = targetWindow.document;
+        const popupset = doc.getElementById("ThreadVisPopUpTooltips");
+        if (!popupset) {
+            return;
+        }
+        doc.getElementById("ThreadVisMessagePopUp")?.remove();
+        const popup = doc.createXULElement("menupopup");
+        popup.id = "ThreadVisMessagePopUp";
+        popup.addEventListener("popuphidden", () => popup.remove());
+
+        const hdr = message?.msgDbHdr;
+        const addItem = (key, action, disabled = false) => {
+            const item = doc.createXULElement("menuitem");
+            item.setAttribute("label", Strings.getString(key));
+            if (disabled) {
+                item.setAttribute("disabled", "true");
+            }
+            item.addEventListener("command", () => {
+                try {
+                    action();
+                } catch (e) {
+                    console.error("ThreadVis: context menu action failed", e);
+                }
+            });
+            popup.appendChild(item);
+        };
+        const addSeparator = () => popup.appendChild(doc.createXULElement("menuseparator"));
+
+        if (!hdr) {
+            addItem("menu.missing", () => {}, true);
+        } else {
+            addItem("menu.opentab", () => this.#openMessageInTab(hdr));
+            addItem("menu.openwindow", () => (MailUtils.openMessageInNewWindow
+                ? MailUtils.openMessageInNewWindow(hdr)
+                : this.openNewMessage(hdr)));
+            addSeparator();
+            addItem("menu.reply", () => this.#composeFor(hdr, Ci.nsIMsgCompType.ReplyToSender));
+            addItem("menu.replyall", () => this.#composeFor(hdr, Ci.nsIMsgCompType.ReplyAll));
+            addItem("menu.forward", () => this.#composeFor(hdr, Ci.nsIMsgCompType.ForwardInline));
+            addSeparator();
+            addItem("menu.gotofolder", () => MailUtils.displayMessageInFolderTab(hdr));
+            addItem(hdr.isRead ? "menu.markunread" : "menu.markread",
+                () => hdr.folder.markMessagesRead([hdr], !hdr.isRead));
+            addItem(hdr.isFlagged ? "menu.unflag" : "menu.flag",
+                () => hdr.folder.markMessagesFlagged([hdr], !hdr.isFlagged));
+            addSeparator();
+            addItem("menu.copymessageid", () => Cc["@mozilla.org/widget/clipboardhelper;1"]
+                .getService(Ci.nsIClipboardHelper).copyString(`<${hdr.messageId}>`));
+        }
+
+        popupset.appendChild(popup);
+        popup.openPopupAtScreen(event.screenX, event.screenY, true);
+    }
+
+    /**
+     * Open a message in a new tab
+     *
+     * @param {nsIMsgDBHdr} hdr - The message header
+     */
+    #openMessageInTab(hdr) {
+        const tabmail = this.#window.top.document.getElementById("tabmail");
+        if (tabmail) {
+            tabmail.openTab("mailMessageTab", {
+                messageURI: hdr.folder.getUriForMsg(hdr),
+                background: false
+            });
+        } else {
+            MailUtils.displayMessage(hdr);
+        }
+    }
+
+    /**
+     * Open a compose window (reply, reply all, forward) for a message
+     *
+     * @param {nsIMsgDBHdr} hdr - The message header
+     * @param {nsIMsgCompType} type - The compose type
+     */
+    #composeFor(hdr, type) {
+        const [identity] = MailUtils.getIdentityForHeader(hdr);
+        MailServices.compose.OpenComposeWindow(
+            null,
+            hdr,
+            hdr.folder.getUriForMsg(hdr),
+            type,
+            Ci.nsIMsgCompFormat.Default,
+            identity,
+            null,
+            null
+        );
+    }
+
+    /**
      * Shutdown, unregister all observers
      */
     shutdown() {
         this.#window.gMessageListeners = this.#window.gMessageListeners.filter((item) => item !== this);
         this.#domMutationObserver.disconnect();
+        this.#resizeObserver?.disconnect();
+        this.#headerResizeObserver?.disconnect();
+        if (this.#sessionListener) {
+            Session.removeListener(this.#sessionListener);
+        }
+        this.#window.clearTimeout(this.#resizeTimeout);
+        this.#window.clearTimeout(this.#positionTimeout);
     }
 }

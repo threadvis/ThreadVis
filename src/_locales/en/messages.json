@@ -55,6 +55,54 @@
     "options.statusbar.description": {
         "message": "For this setting to take effect, please disable and re-enable the add-on."
     },
+    "options.visualisation.position.caption": {
+        "message": "Position in message header"
+    },
+    "options.visualisation.position.auto": {
+        "message": "Automatic: right if the header is wide enough, otherwise own row"
+    },
+    "options.visualisation.autowidth.caption": {
+        "message": "Show on the right from header width (pixels)"
+    },
+    "options.visualisation.position.below": {
+        "message": "Own row below the header lines (full width)"
+    },
+    "options.visualisation.position.right": {
+        "message": "Right of the header lines"
+    },
+    "options.visualisation.height.caption": {
+        "message": "Height in pixels (own row)"
+    },
+    "options.visualisation.height.description": {
+        "message": "You can also drag the handle at the bottom right of the visualisation to change the height."
+    },
+    "options.visualisation.arccolour.caption": {
+        "message": "Arc colour"
+    },
+    "options.visualisation.arccolour.branch": {
+        "message": "By branch (tell parallel branches apart)"
+    },
+    "options.visualisation.arccolour.author": {
+        "message": "By author of the reply"
+    },
+    "options.visualisation.colour.systemcolour": {
+        "message": "Use system selection colour (follows light and dark theme)"
+    },
+    "options.visualisation.colour.remove": {
+        "message": "Remove colour"
+    },
+    "options.visualisation.colour.add": {
+        "message": "Add colour"
+    },
+    "options.visualisation.size.siblinggap": {
+        "message": "Extra arc levels between multiple replies to one message"
+    },
+    "options.visualisation.lanes.caption": {
+        "message": "Show branches below each other"
+    },
+    "options.visualisation.lanes.description": {
+        "message": "Every branch of a thread gets its own row. Clear for parallel branches, but needs a lot of height for long threads. Can also be toggled from the visualisation's context menu."
+    },
     "options.visualisation.zoom.caption": {
         "message": "Default Size"
     },

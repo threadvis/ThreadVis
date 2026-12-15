@@ -152,8 +152,14 @@ class PreferencesClass {
         this.#load(PreferenceKeys.VIS_COLOURS_RECEIVED, PREF_STRING,
             "#7FFF00,#00FFFF,#7F00FF,#997200,#009926,#002699,#990072,#990000,#4C9900,#009999,#4C0099,#FFBF00,#00FF3F,#003FFF,#FF00BF");
         this.#load(PreferenceKeys.VIS_COLOURS_SENT, PREF_STRING, "#ff0000");
-        this.#load(PreferenceKeys.VIS_COLOURS_CURRENT, PREF_STRING, "#000000");
+        this.#load(PreferenceKeys.VIS_COLOURS_CURRENT, PREF_STRING, "SelectedItem");
         this.#load(PreferenceKeys.VIS_HIDE_ON_SINGLE, PREF_BOOL, false);
+        this.#load(PreferenceKeys.VIS_POSITION, PREF_STRING, "auto");
+        this.#load(PreferenceKeys.VIS_AUTO_WIDTH, PREF_INT, 1200);
+        this.#load(PreferenceKeys.VIS_HEIGHT, PREF_INT, 100);
+        this.#load(PreferenceKeys.VIS_ARC_COLOUR, PREF_STRING, "branch");
+        this.#load(PreferenceKeys.VIS_SIBLING_GAP, PREF_INT, 2);
+        this.#load(PreferenceKeys.VIS_LANES, PREF_BOOL, false);
         this.#load(PreferenceKeys.VIS_HIGHLIGHT, PREF_BOOL, true);
         this.#load(PreferenceKeys.VIS_MINIMAL_WIDTH, PREF_INT, 0);
         this.#load(PreferenceKeys.VIS_OPACITY, PREF_INT, 30);

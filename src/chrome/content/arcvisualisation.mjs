@@ -220,4 +220,90 @@ export class ArcVisualisation {
             this.#arc.style.borderRight = `${this.#arcWidth * this.#resize}px solid ${styleBackground}`;
         }
     }
+
+    /**
+     * Mark arc as related to the hovered message (or not)
+     *
+     * @param {Boolean} related - True if related
+     */
+    setRelated(related) {
+        this.#arc?.classList.toggle("tv-related", related);
+    }
+}
+
+/**
+ * Connector between a message and a reply on another lane (view "branches below each other"):
+ * a vertical line down from the parent, then a rounded corner and a horizontal line to the reply.
+ */
+export class ElbowVisualisation {
+    #document;
+    #stack;
+    #elbow;
+    #resize;
+    #colour;
+    #left;
+    #right;
+    #topParent;
+    #topChild;
+    #opacity;
+    #dotSize;
+    #arcWidth;
+    #arcRadius;
+
+    /**
+     * @param {DOMDocument} document - The document
+     * @param {DOMElement} stack - The stack to draw on
+     * @param {Number} resize - The resize parameter
+     * @param {String} colour - The colour
+     * @param {Number} left - x of the parent
+     * @param {Number} right - x of the reply
+     * @param {Number} topParent - y of the parent lane
+     * @param {Number} topChild - y of the reply lane
+     * @param {Number} opacity - The opacity
+     */
+    constructor(document, stack, resize, colour, left, right, topParent, topChild, opacity) {
+        Object.seal(this);
+        this.#dotSize = Preferences.get(Preferences.VIS_DOTSIZE);
+        this.#arcWidth = Preferences.get(Preferences.VIS_ARC_WIDTH);
+        this.#arcRadius = Preferences.get(Preferences.VIS_ARC_RADIUS);
+        this.#document = document;
+        this.#stack = stack;
+        this.#elbow = this.#document.createXULElement("box");
+        this.#elbow.style.position = "relative";
+        this.redraw(resize, left, right, topParent, colour, opacity, topChild);
+        this.#stack.appendChild(this.#elbow);
+    }
+
+    /**
+     * Re-draw (same signature as ArcVisualisation.redraw, plus the y of the reply lane)
+     */
+    redraw(resize, left, right, topParent, colour, opacity, topChild) {
+        this.#resize = resize;
+        this.#left = left;
+        this.#right = right;
+        this.#topParent = topParent;
+        this.#topChild = topChild ?? this.#topChild;
+        this.#colour = colour;
+        this.#opacity = opacity;
+
+        const width = this.#arcWidth * this.#resize;
+        const style = this.#elbow.style;
+        style.left = `${(this.#left - this.#arcWidth / 2) * this.#resize}px`;
+        style.top = `${(this.#topParent + this.#dotSize / 2) * this.#resize}px`;
+        style.width = `${Math.max(this.#right - this.#left - this.#dotSize / 2, 0) * this.#resize}px`;
+        style.height = `${Math.max(this.#topChild - this.#topParent - this.#dotSize / 2, 0) * this.#resize + width / 2}px`;
+        style.borderLeft = `${width}px solid ${this.#colour}`;
+        style.borderBottom = `${width}px solid ${this.#colour}`;
+        style.borderBottomLeftRadius = `${this.#arcRadius}px`;
+        style.opacity = this.#opacity;
+    }
+
+    /**
+     * Mark as related to the hovered message (or not)
+     *
+     * @param {Boolean} related - True if related
+     */
+    setRelated(related) {
+        this.#elbow?.classList.toggle("tv-related", related);
+    }
 }

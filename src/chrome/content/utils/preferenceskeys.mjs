@@ -134,6 +134,30 @@ export const PreferenceKeys = {
     VIS_COLOURS_CURRENT:
         PreferenceBranch + "visualisation.colours.current",
 
+    // position of the visualisation in the message header: "auto", "below" (own row under the headers) or "right"
+    VIS_POSITION:
+        PreferenceBranch + "visualisation.position",
+
+    // with position "auto": minimal width in pixels of the message header to show the visualisation on the right
+    VIS_AUTO_WIDTH:
+        PreferenceBranch + "visualisation.autowidth",
+
+    // height in pixels of the visualisation if shown as own row below the headers
+    VIS_HEIGHT:
+        PreferenceBranch + "visualisation.height",
+
+    // colour of the arcs: "branch" (one colour per branch of the thread) or "author" (colour of the replying author)
+    VIS_ARC_COLOUR:
+        PreferenceBranch + "visualisation.arccolour",
+
+    // additional arc levels between multiple replies to the same message
+    VIS_SIBLING_GAP:
+        PreferenceBranch + "visualisation.siblinggap",
+
+    // view "branches below each other": every branch of the thread gets its own row
+    VIS_LANES:
+        PreferenceBranch + "visualisation.lanes",
+
     // hide if only one message shown
     VIS_HIDE_ON_SINGLE:
         PreferenceBranch + "visualisation.hideonsingle",
